@@ -44,7 +44,7 @@ npx serve .
 
 Después abrir `http://localhost:4173` (con `serve.mjs`) o el puerto que indique la herramienta.
 
-Para ver el mapa hacen falta conexión a internet y permiso de ubicación. Las imágenes de fondo se piden a CARTO y, si fallan, se reintenta con OpenStreetMap. Si tampoco cargan, la app ofrece la vista en lista para seguir consultando los reportes.
+Para ver el mapa hacen falta conexión a internet y permiso de ubicación. Las imágenes de fondo se piden a OpenStreetMap y, si fallan, se reintenta con el estilo humanitario servido por OpenStreetMap Francia. Si tampoco cargan, la app ofrece la vista en lista para seguir consultando los reportes.
 
 ### Publicarla en GitHub Pages
 
@@ -108,7 +108,7 @@ manifest.webmanifest
 
 - HTML, CSS y JavaScript sin frameworks.
 - [Leaflet](https://leafletjs.com/) 1.9.4, incluido localmente en `vendor/leaflet/`.
-- Mosaicos de [CARTO](https://carto.com/) con datos de [OpenStreetMap](https://www.openstreetmap.org/copyright), y mosaicos de OpenStreetMap como respaldo.
+- Mosaicos de [OpenStreetMap](https://www.openstreetmap.org/copyright), con el estilo humanitario de [HOT](https://www.hotosm.org/) como respaldo.
 - `localStorage` para la persistencia de la demo.
 
 ## Próximos pasos sugeridos

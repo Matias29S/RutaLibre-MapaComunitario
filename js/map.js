@@ -3,13 +3,13 @@
 import { DEFAULT_MAP_VIEW, categoryOf, markerTone, statusOf } from './data.js';
 import { escapeHTML } from './utils.js';
 
-const TILES = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> ' +
-  '&copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>';
-const OSM_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const OSM_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
+const FALLBACK_TILES = 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png';
+const FALLBACK_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ' +
+  '&copy; <a href="https://www.hotosm.org/" target="_blank" rel="noopener">HOT</a>';
 
 export function createMapController({ container, onSelectReport, onMapClick, onTilesFailed }) {
   let map = null;
@@ -38,8 +38,7 @@ export function createMapController({ container, onSelectReport, onMapClick, onT
 
     baseLayer = L.tileLayer(TILES, {
       attribution: ATTRIBUTION,
-      subdomains: 'abcd',
-      maxZoom: 20
+      maxZoom: 19
     }).addTo(map);
 
     baseLayer.on('tileerror', () => {
@@ -63,8 +62,9 @@ export function createMapController({ container, onSelectReport, onMapClick, onT
     if (!map || fallbackLayer) return;
     if (baseLayer) map.removeLayer(baseLayer);
 
-    fallbackLayer = L.tileLayer(OSM_TILES, {
-      attribution: OSM_ATTRIBUTION,
+    fallbackLayer = L.tileLayer(FALLBACK_TILES, {
+      attribution: FALLBACK_ATTRIBUTION,
+      subdomains: 'abc',
       maxZoom: 19
     }).addTo(map);
 
