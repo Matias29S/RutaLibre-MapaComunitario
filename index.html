@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0B6B5B">
+  <meta name="description" content="Ruta Libre: mapa colaborativo de accesibilidad urbana. Consultá y reportá veredas, rampas, ascensores y obstáculos en tu barrio.">
+  <title>Ruta Libre — Mapa colaborativo de accesibilidad</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Saltar al mapa</a>
+
+  <div id="app" class="app">
+    <header class="app-header">
+      <div class="brand">
+        <img src="assets/logo.svg" alt="" width="44" height="44">
+        <span class="brand__text">
+          <strong>Ruta Libre</strong>
+          <small>Mapa colaborativo</small>
+        </span>
+      </div>
+
+      <button type="button" class="btn-profile" id="btn-profile" aria-label="Abrir mi perfil">
+        <span class="avatar" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="4"></circle>
+            <path d="M4.5 21c.8-4 3.5-6 7.5-6s6.7 2 7.5 6"></path>
+          </svg>
+        </span>
+        <span class="btn-profile__label">Mi perfil</span>
+      </button>
+    </header>
+
+    <main id="main" class="map-shell">
+      <div id="map" class="map" role="application" tabindex="0"
+        aria-label="Mapa interactivo de reportes de accesibilidad. Usá las flechas para moverte, más y menos para acercar, y Tab para recorrer los puntos."></div>
+
+      <div id="map-loading" class="map-loading" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Cargando el mapa…</span>
+      </div>
+
+      <div class="map-topbar">
+        <div class="segmented" role="group" aria-label="Qué reportes mostrar">
+          <button type="button" class="segmented__btn" id="quick-priority" aria-pressed="true">Para mí</button>
+          <button type="button" class="segmented__btn" id="quick-all" aria-pressed="false">Todos</button>
+        </div>
+        <button type="button" class="map-btn" id="btn-filters" aria-label="Abrir filtros del mapa">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M7 12h10M10 17h4"></path>
+          </svg>
+          <span>Filtros</span>
+          <span class="filter-dot" id="filters-dot" hidden></span>
+        </button>
+      </div>
+
+      <div id="map-notice" class="map-notice" role="status" hidden>
+        <p id="map-notice-text"></p>
+        <div class="map-notice__actions">
+          <button type="button" class="btn btn-sm map-notice__primary" id="map-notice-action"></button>
+          <button type="button" class="btn btn-sm map-notice__secondary" id="map-notice-cancel" hidden>Cancelar</button>
+        </div>
+      </div>
+
+      <div class="map-bottom-left">
+        <button type="button" class="map-pill" id="btn-list" aria-label="Ver lista de reportes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M8 6h13M8 12h13M8 18h13"></path>
+            <circle cx="3.5" cy="6" r="1" fill="currentColor" stroke="none"></circle>
+            <circle cx="3.5" cy="12" r="1" fill="currentColor" stroke="none"></circle>
+            <circle cx="3.5" cy="18" r="1" fill="currentColor" stroke="none"></circle>
+          </svg>
+          <span id="visible-count">0 reportes</span>
+        </button>
+      </div>
+
+      <div class="map-side" aria-label="Controles del mapa">
+        <div class="zoom-group">
+          <button type="button" id="btn-zoom-in" aria-label="Acercar el mapa">+</button>
+          <button type="button" id="btn-zoom-out" aria-label="Alejar el mapa">−</button>
+        </div>
+        <button type="button" class="round-btn" id="btn-locate" aria-label="Centrar el mapa en mi ubicación">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="7"></circle>
+            <circle cx="12" cy="12" r="2.5"></circle>
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+          </svg>
+        </button>
+      </div>
+
+      <button type="button" class="fab" id="btn-report">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+          <path d="M12 5v14M5 12h14"></path>
+        </svg>
+        <span>Reportar problema</span>
+      </button>
+    </main>
+  </div>
+
+  <section id="onboarding" class="onboarding" role="dialog" aria-modal="true" aria-labelledby="onboarding-title" hidden>
+    <div class="onboarding__panel">
+      <div class="onboarding__intro">
+        <div>
+          <img class="onboarding__logo" src="assets/logo.svg" alt="" width="64" height="64">
+          <p class="eyebrow">Mapa colaborativo de accesibilidad urbana</p>
+          <h1 id="onboarding-title">Ruta Libre</h1>
+          <p class="onboarding__lead">Conocé cómo está la accesibilidad de tu barrio antes de salir. Y ayudá a otras personas reportando lo que encontrás.</p>
+        </div>
+        <ul class="onboarding__features">
+          <li><span aria-hidden="true">🗺️</span><span>Consultá veredas, rampas y obstáculos en el mapa.</span></li>
+          <li><span aria-hidden="true">➕</span><span>Reportá un problema en menos de un minuto.</span></li>
+          <li><span aria-hidden="true">👥</span><span>Confirmá la información junto a la comunidad.</span></li>
+        </ul>
+      </div>
+
+      <div class="onboarding__form-wrap">
+        <form id="onboarding-form" novalidate>
+          <h2>Contanos un poco sobre vos</h2>
+          <p class="onboarding__subtitle">Así ordenamos el mapa según lo que más te importa. Podés cambiarlo cuando quieras.</p>
+
+          <fieldset class="fieldset">
+            <legend>¿Qué edad tenés?</legend>
+            <p class="hint">Si tenés 60 años o más, activamos un texto más grande automáticamente.</p>
+            <div class="choice-grid" id="onboarding-age-options"></div>
+          </fieldset>
+
+          <fieldset class="fieldset">
+            <legend>¿Tenés alguna dificultad de movilidad?</legend>
+            <p class="hint">Es opcional y no pedimos diagnósticos ni información médica.</p>
+            <div class="option-list" id="onboarding-mobility-options"></div>
+          </fieldset>
+
+          <button type="submit" class="btn btn-primary btn-lg btn-block">Empezar a usar el mapa</button>
+          <button type="button" class="btn btn-link btn-block" id="skip-onboarding">Omitir por ahora</button>
+          <p class="privacy-note">Tus respuestas se guardan solo en este dispositivo. No limitan el acceso a ningún reporte.</p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
+  <section id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1" hidden>
+    <div class="sheet__handle" aria-hidden="true"></div>
+    <header class="sheet__header">
+      <h2 id="sheet-title" class="sheet__title">Ruta Libre</h2>
+      <button type="button" class="icon-btn" id="sheet-close" aria-label="Cerrar ventana">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18"></path>
+        </svg>
+      </button>
+    </header>
+    <div id="sheet-body" class="sheet__body"></div>
+  </section>
+
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>
+  <div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <noscript>
+    <div class="noscript">Ruta Libre necesita JavaScript para mostrar el mapa y guardar los reportes. Activá JavaScript en tu navegador para continuar.</div>
+  </noscript>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "Ruta Libre — Mapa colaborativo de accesibilidad",
+  "short_name": "Ruta Libre",
+  "description": "Consultá y reportá barreras de accesibilidad en tu barrio.",
+  "lang": "es-AR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F6F3EB",
+  "theme_color": "#0B6B5B",
+  "icons": [
+    {
+      "src": "assets/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

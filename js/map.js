@@ -1,0 +1,240 @@
+/** Control de Leaflet y dibujo de los marcadores de Ruta Libre. */
+
+import { DEFAULT_MAP_VIEW, categoryOf, markerTone, statusOf } from './data.js';
+import { escapeHTML } from './utils.js';
+
+const TILES = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+const ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> ' +
+  '&copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>';
+
+export function createMapController({ container, onSelectReport, onMapClick }) {
+  let map = null;
+  let markersLayer = null;
+  let draftMarker = null;
+  let userLayer = null;
+  let pickMode = false;
+
+  function init() {
+    if (!window.L) return null;
+
+    map = L.map(container, {
+      center: DEFAULT_MAP_VIEW.center,
+      zoom: DEFAULT_MAP_VIEW.zoom,
+      minZoom: 11,
+      maxZoom: 19,
+      zoomControl: false,
+      attributionControl: true,
+      worldCopyJump: true
+    });
+
+    L.tileLayer(TILES, {
+      attribution: ATTRIBUTION,
+      subdomains: 'abcd',
+      maxZoom: 20
+    }).addTo(map);
+
+    map.attributionControl.setPrefix(false);
+    map.attributionControl.setPosition('bottomleft');
+
+    markersLayer = L.layerGroup().addTo(map);
+
+    map.on('click', (event) => {
+      if (pickMode) onMapClick(event.latlng);
+    });
+
+    return map;
+  }
+
+  function renderReports(reports) {
+    if (!map) return;
+    markersLayer.clearLayers();
+
+    reports.forEach((report) => {
+      const category = categoryOf(report);
+      const status = statusOf(report);
+      const tone = markerTone(report);
+      const faded = report.status === 'desactualizado' ? ' map-pin--faded' : '';
+
+      let flag = '';
+      if (report.status === 'solucionado') {
+        flag = '<span class="map-pin__check" aria-hidden="true">✓</span>';
+      } else if (report.status === 'pendiente') {
+        flag = '<span class="map-pin__check map-pin__check--pending" aria-hidden="true">?</span>';
+      }
+
+      const icon = L.divIcon({
+        className: 'rutalibre-marker',
+        html: `
+          <div class="map-pin map-pin--${tone}${faded}">
+            <span class="map-pin__icon" aria-hidden="true">${category.icon}</span>
+            ${flag}
+          </div>`,
+        iconSize: [48, 58],
+        iconAnchor: [24, 56],
+        tooltipAnchor: [0, -46]
+      });
+
+      const label = `${category.shortLabel}. ${status.label}. Abrir detalles.`;
+      const marker = L.marker([report.lat, report.lng], {
+        icon,
+        keyboard: true,
+        riseOnHover: true,
+        title: `${category.shortLabel} — ${status.shortLabel}`,
+        alt: label,
+        bubblingMouseEvents: false
+      });
+
+      marker.bindTooltip(
+        `<strong>${escapeHTML(category.shortLabel)}</strong><br><span>${escapeHTML(status.shortLabel)}</span>`,
+        {
+          direction: 'top',
+          className: 'ruta-tooltip',
+          opacity: 1,
+          offset: [0, -4]
+        }
+      );
+
+      marker.on('add', () => {
+        const element = marker.getElement();
+        if (element) {
+          element.setAttribute('role', 'button');
+          element.setAttribute('aria-label', label);
+        }
+      });
+
+      marker.on('click', () => onSelectReport(report.id));
+      marker.addTo(markersLayer);
+    });
+  }
+
+  function fitReports(reports) {
+    if (!map || !reports.length) return;
+    const bounds = L.latLngBounds(reports.map((report) => [report.lat, report.lng]));
+    map.fitBounds(bounds, {
+      padding: [48, 48],
+      maxZoom: 16,
+      animate: !prefersReducedMotion()
+    });
+  }
+
+  function panToReport(report) {
+    if (!map) return;
+    const targetZoom = Math.max(map.getZoom(), 17);
+    if (prefersReducedMotion()) {
+      map.setView([report.lat, report.lng], targetZoom);
+    } else {
+      map.flyTo([report.lat, report.lng], targetZoom, { duration: 0.55 });
+    }
+  }
+
+  function setDraftLocation(location) {
+    if (!map || !location) return;
+    clearDraftLocation();
+
+    draftMarker = L.marker([location.lat, location.lng], {
+      icon: L.divIcon({
+        className: 'rutalibre-marker',
+        html: '<div class="map-pin map-pin--draft"><span class="map-pin__icon" aria-hidden="true">📍</span></div>',
+        iconSize: [48, 58],
+        iconAnchor: [24, 56]
+      }),
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: 800
+    }).addTo(map);
+  }
+
+  function clearDraftLocation() {
+    if (draftMarker && map) {
+      map.removeLayer(draftMarker);
+      draftMarker = null;
+    }
+  }
+
+  function showUserLocation(latlng, accuracy = 50) {
+    if (!map) return;
+    if (userLayer) map.removeLayer(userLayer);
+    userLayer = L.layerGroup().addTo(map);
+
+    L.circle(latlng, {
+      radius: Math.min(Math.max(Number(accuracy) || 50, 25), 400),
+      color: '#1d6ff2',
+      weight: 1,
+      fillColor: '#1d6ff2',
+      fillOpacity: 0.1,
+      interactive: false
+    }).addTo(userLayer);
+
+    L.marker(latlng, {
+      icon: L.divIcon({
+        className: 'rutalibre-marker',
+        html: '<div class="user-dot" aria-hidden="true"></div>',
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
+      }),
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: 900
+    }).addTo(userLayer);
+
+    if (prefersReducedMotion()) {
+      map.setView(latlng, 16);
+    } else {
+      map.flyTo(latlng, 16, { duration: 0.6 });
+    }
+  }
+
+  function clearUserLocation() {
+    if (userLayer && map) {
+      map.removeLayer(userLayer);
+      userLayer = null;
+    }
+  }
+
+  function setPickMode(active) {
+    pickMode = Boolean(active);
+    container.classList.toggle('is-picking', pickMode);
+  }
+
+  function zoomIn() {
+    map?.zoomIn();
+  }
+
+  function zoomOut() {
+    map?.zoomOut();
+  }
+
+  function getCenter() {
+    if (!map) return null;
+    const center = map.getCenter();
+    return { lat: center.lat, lng: center.lng };
+  }
+
+  function invalidateSize() {
+    if (!map) return;
+    window.setTimeout(() => map.invalidateSize(), 80);
+  }
+
+  const leafletMap = init();
+
+  return {
+    map: leafletMap,
+    renderReports,
+    fitReports,
+    panToReport,
+    setDraftLocation,
+    clearDraftLocation,
+    showUserLocation,
+    clearUserLocation,
+    setPickMode,
+    zoomIn,
+    zoomOut,
+    getCenter,
+    invalidateSize
+  };
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
