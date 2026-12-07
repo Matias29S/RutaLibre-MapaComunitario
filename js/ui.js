@@ -168,17 +168,34 @@ export function announce(message) {
   }, 40);
 }
 
-export function setButtonBusy(button, busy, busyLabel = 'Un momento…') {
+export function setButtonBusy(button, busy, busyLabel = 'Un momento…', { spinner = false } = {}) {
   if (!button) return;
   if (busy) {
     if (!button.dataset.originalHtml) button.dataset.originalHtml = button.innerHTML;
     button.disabled = true;
     button.setAttribute('aria-busy', 'true');
-    button.textContent = busyLabel;
+
+    if (spinner) {
+      if (!('originalLabel' in button.dataset)) {
+        button.dataset.originalLabel = button.getAttribute('aria-label') || '';
+      }
+      button.innerHTML = '<span class="spinner" aria-hidden="true"></span>';
+      if (busyLabel) button.setAttribute('aria-label', busyLabel);
+    } else {
+      button.textContent = busyLabel;
+    }
   } else {
     if (button.dataset.originalHtml) {
       button.innerHTML = button.dataset.originalHtml;
       delete button.dataset.originalHtml;
+    }
+    if ('originalLabel' in button.dataset) {
+      if (button.dataset.originalLabel) {
+        button.setAttribute('aria-label', button.dataset.originalLabel);
+      } else {
+        button.removeAttribute('aria-label');
+      }
+      delete button.dataset.originalLabel;
     }
     button.disabled = false;
     button.removeAttribute('aria-busy');

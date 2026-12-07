@@ -472,7 +472,7 @@ function requestUserLocation({ button, onSuccess, onError }) {
     return;
   }
 
-  setButtonBusy(button, true, 'Buscando…');
+  setButtonBusy(button, true, 'Buscando tu ubicación…', { spinner: true });
   navigator.geolocation.getCurrentPosition(
     (position) => {
       setButtonBusy(button, false);
