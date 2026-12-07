@@ -8,8 +8,7 @@
   <title>Ruta Libre — Mapa colaborativo de accesibilidad</title>
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/components.css">
@@ -166,8 +165,53 @@
     <div class="noscript">Ruta Libre necesita JavaScript para mostrar el mapa y guardar los reportes. Activá JavaScript en tu navegador para continuar.</div>
   </noscript>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="vendor/leaflet/leaflet.js"></script>
   <script type="module" src="js/app.js"></script>
+
+  <div id="boot-error" class="boot-error" hidden>
+    <div class="boot-error__card" role="alert">
+      <h1 id="boot-error-title">No pudimos abrir el mapa</h1>
+      <p id="boot-error-text"></p>
+      <button type="button" class="btn btn-primary" id="boot-error-reload">Recargar</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var box = document.getElementById('boot-error');
+      var title = document.getElementById('boot-error-title');
+      var text = document.getElementById('boot-error-text');
+      var reload = document.getElementById('boot-error-reload');
+
+      function show(nextTitle, nextText) {
+        title.textContent = nextTitle;
+        text.textContent = nextText;
+        box.hidden = false;
+      }
+
+      reload.addEventListener('click', function () {
+        window.location.reload();
+      });
+
+      if (window.location.protocol === 'file:') {
+        show(
+          'Abrí Ruta Libre con un servidor local',
+          'No alcanza con hacer doble clic en index.html. Abrí una terminal en la carpeta del proyecto, ejecutá "node serve.mjs" y entrá a http://localhost:4173.'
+        );
+        return;
+      }
+
+      window.addEventListener('load', function () {
+        window.setTimeout(function () {
+          if (!window.__rutalibreReady) {
+            show(
+              'No pudimos cargar la aplicación',
+              'Revisá tu conexión a internet y recargá la página. Si el problema continúa, el servidor local puede estar detenido.'
+            );
+          }
+        }, 9000);
+      });
+    })();
+  </script>
 </body>
 </html>

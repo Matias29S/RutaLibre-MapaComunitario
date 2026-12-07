@@ -95,6 +95,9 @@ const sheet = createSheetController({
 
 let mapController = null;
 let firstRender = true;
+let initialLocationRequested = false;
+
+const LOCATION_HINT_KEY = 'rutalibre.v1.locationHint';
 
 /* ---------- Inicio ---------- */
 
@@ -111,7 +114,9 @@ function init() {
   } else {
     hideOnboarding({ focus: false });
     applyTextSize();
+    requestInitialLocation();
   }
+  window.__rutalibreReady = true;
 }
 
 function setupStaticEvents() {
@@ -149,6 +154,16 @@ function setupMap() {
       onSelectReport: (id) => openDetail(id),
       onMapClick: (latlng) => {
         if (state.picking) chooseLocation(latlng);
+      },
+      onTilesFailed: () => {
+        showMapNotice({
+          text: 'No pudimos cargar las imágenes del mapa. Los reportes siguen disponibles en la lista.',
+          primaryLabel: 'Ver lista',
+          onPrimary: openListSheet,
+          secondaryLabel: 'Cerrar',
+          onSecondary: hideMapNotice,
+          variant: 'info'
+        });
       }
     });
     if (!mapController?.map) throw new Error('El mapa no pudo inicializarse');
@@ -369,8 +384,85 @@ function locateUser() {
         position.coords.accuracy
       );
       announce('Mapa centrado en tu ubicación.');
+      showNearbyHint();
     },
     onError: (message) => showToast(message, 'error')
+  });
+}
+
+/**
+ * Al abrir la app con un perfil ya configurado, intenta centrar el mapa en la
+ * ubicación actual. Si el navegador la bloquea, lo explica una sola vez.
+ */
+async function requestInitialLocation() {
+  if (initialLocationRequested || !mapController || !navigator.geolocation) return;
+  initialLocationRequested = true;
+
+  try {
+    if (navigator.permissions?.query) {
+      const permission = await navigator.permissions.query({ name: 'geolocation' });
+      if (permission.state === 'denied') {
+        showLocationDeniedHint();
+        return;
+      }
+    }
+  } catch {
+    // Algunos navegadores no permiten consultar el permiso: se intenta igual.
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      mapController?.showUserLocation(
+        [position.coords.latitude, position.coords.longitude],
+        position.coords.accuracy,
+        { immediate: true }
+      );
+      announce('Mapa centrado en tu ubicación.');
+      showNearbyHint();
+    },
+    (error) => {
+      // Si el usuario bloqueó el permiso, se lo explica una sola vez.
+      if (error?.code === error?.PERMISSION_DENIED) showLocationDeniedHint();
+    },
+    { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 }
+  );
+}
+
+/** Explica una sola vez cómo habilitar la ubicación si el navegador la bloqueó. */
+function showLocationDeniedHint() {
+  try {
+    if (localStorage.getItem(LOCATION_HINT_KEY) === '1') return;
+    localStorage.setItem(LOCATION_HINT_KEY, '1');
+  } catch {
+    // Si el almacenamiento no está disponible, se muestra igual.
+  }
+
+  showToast(
+    'Tu ubicación está bloqueada en el navegador. Habilitala en los permisos del sitio o marcá el lugar en el mapa.',
+    'info',
+    8000
+  );
+}
+
+/** Avisa cuando la ubicación actual quedó lejos de los reportes visibles. */
+function showNearbyHint() {
+  if (!state.visibleReports.length) return;
+  const bounds = mapController?.getBounds();
+  if (!bounds) return;
+
+  const hasNearby = state.visibleReports.some((report) => bounds.contains([report.lat, report.lng]));
+  if (hasNearby) return;
+
+  showMapNotice({
+    text: 'No hay reportes cerca de tu ubicación. Podés ver los ejemplos de la zona del Congreso.',
+    primaryLabel: 'Ver ejemplos',
+    onPrimary: () => {
+      mapController?.fitReports(state.visibleReports);
+      hideMapNotice();
+    },
+    secondaryLabel: 'Cerrar',
+    onSecondary: hideMapNotice,
+    variant: 'info'
   });
 }
 
@@ -459,6 +551,7 @@ function completeOnboarding(profile, message) {
   setInitialFilters(profile);
   hideOnboarding({ focus: true });
   render();
+  requestInitialLocation();
   showToast(message);
   announce('Mapa listo. Podés consultar los reportes y agregar uno nuevo.');
 }

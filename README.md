@@ -8,6 +8,8 @@ La aplicación está pensada para personas mayores y personas con discapacidad m
 
 - Pantalla inicial para configurar edad y condición de movilidad (ambas opcionales).
 - Mapa interactivo con reportes geolocalizados y estados por color, icono y etiqueta.
+- Centrado automático en la ubicación actual al abrir la app, con opción de volver a ubicarse.
+- Aviso claro si el navegador bloquea la ubicación y alternativa para marcar el lugar en el mapa.
 - Filtros por tipo de problema y estado, con priorización según el perfil.
 - Acceso a “todos los reportes” en cualquier momento, sin ocultarlos de forma permanente.
 - Registro de un problema con ubicación, categoría, comentario y foto opcional.
@@ -20,7 +22,7 @@ La aplicación está pensada para personas mayores y personas con discapacidad m
 
 ## Cómo ejecutarla
 
-No hace falta instalar dependencias ni compilar. Al usar módulos ES, hay que abrirla con un servidor local (no alcanza con hacer doble clic en `index.html`).
+No hace falta instalar dependencias ni compilar. Leaflet está incluido en `vendor/leaflet/`, así que el mapa funciona sin depender de un CDN. Al usar módulos ES, hay que abrir la aplicación con un servidor local: si se hace doble clic en `index.html`, el navegador bloquea los módulos y la app muestra un aviso con las instrucciones.
 
 Con Python:
 
@@ -42,6 +44,8 @@ npx serve .
 
 Después abrir `http://localhost:4173` (con `serve.mjs`) o el puerto que indique la herramienta.
 
+Para ver el mapa hacen falta conexión a internet y permiso de ubicación. Las imágenes de fondo se piden a CARTO y, si fallan, se reintenta con OpenStreetMap. Si tampoco cargan, la app ofrece la vista en lista para seguir consultando los reportes.
+
 ### Publicarla en GitHub Pages
 
 El repositorio incluye el flujo de trabajo `.github/workflows/pages.yml`.
@@ -57,6 +61,7 @@ Esta versión es una demostración funcional sin servidor ni cuentas:
 
 - El perfil, los reportes y las confirmaciones se guardan en `localStorage`, solo en el navegador de cada persona.
 - En el primer inicio se cargan 14 reportes de ejemplo. Las fotos agregadas se comprimen antes de guardarse.
+- La ubicación solo se pide al abrir la app y se usa para centrar el mapa en el dispositivo; no se envía a ningún servidor.
 - No hay sincronización real entre dispositivos todavía. Para una versión colaborativa abierta hace falta un backend.
 - No se piden diagnósticos ni información médica. La edad y la condición de movilidad solo ordenan los reportes y ajustan la interfaz.
 
@@ -93,6 +98,8 @@ js/
   templates.js      Plantillas HTML
   ui.js             Ventanas, avisos e iconos
   utils.js          Fechas, texto seguro y compresión de imágenes
+vendor/
+  leaflet/          Leaflet 1.9.4 (CSS, JS, imágenes y licencia)
 assets/logo.svg
 manifest.webmanifest
 ```
@@ -100,8 +107,8 @@ manifest.webmanifest
 ## Tecnologías
 
 - HTML, CSS y JavaScript sin frameworks.
-- [Leaflet](https://leafletjs.com/) para el mapa.
-- Mosaicos de [CARTO](https://carto.com/) con datos de [OpenStreetMap](https://www.openstreetmap.org/copyright).
+- [Leaflet](https://leafletjs.com/) 1.9.4, incluido localmente en `vendor/leaflet/`.
+- Mosaicos de [CARTO](https://carto.com/) con datos de [OpenStreetMap](https://www.openstreetmap.org/copyright), y mosaicos de OpenStreetMap como respaldo.
 - `localStorage` para la persistencia de la demo.
 
 ## Próximos pasos sugeridos

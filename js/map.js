@@ -7,13 +7,21 @@ const TILES = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}
 const ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> ' +
   '&copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>';
+const OSM_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const OSM_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 
-export function createMapController({ container, onSelectReport, onMapClick }) {
+export function createMapController({ container, onSelectReport, onMapClick, onTilesFailed }) {
   let map = null;
   let markersLayer = null;
   let draftMarker = null;
   let userLayer = null;
   let pickMode = false;
+  let baseLayer = null;
+  let fallbackLayer = null;
+  let baseTileErrors = 0;
+  let fallbackTileErrors = 0;
+  let tilesFailureNotified = false;
 
   function init() {
     if (!window.L) return null;
@@ -28,11 +36,16 @@ export function createMapController({ container, onSelectReport, onMapClick }) {
       worldCopyJump: true
     });
 
-    L.tileLayer(TILES, {
+    baseLayer = L.tileLayer(TILES, {
       attribution: ATTRIBUTION,
       subdomains: 'abcd',
       maxZoom: 20
     }).addTo(map);
+
+    baseLayer.on('tileerror', () => {
+      baseTileErrors += 1;
+      if (baseTileErrors >= 4 && !fallbackLayer) switchToFallbackTiles();
+    });
 
     map.attributionControl.setPrefix(false);
     map.attributionControl.setPosition('bottomleft');
@@ -44,6 +57,24 @@ export function createMapController({ container, onSelectReport, onMapClick }) {
     });
 
     return map;
+  }
+
+  function switchToFallbackTiles() {
+    if (!map || fallbackLayer) return;
+    if (baseLayer) map.removeLayer(baseLayer);
+
+    fallbackLayer = L.tileLayer(OSM_TILES, {
+      attribution: OSM_ATTRIBUTION,
+      maxZoom: 19
+    }).addTo(map);
+
+    fallbackLayer.on('tileerror', () => {
+      fallbackTileErrors += 1;
+      if (fallbackTileErrors >= 4 && !tilesFailureNotified) {
+        tilesFailureNotified = true;
+        onTilesFailed?.();
+      }
+    });
   }
 
   function renderReports(reports) {
@@ -152,7 +183,7 @@ export function createMapController({ container, onSelectReport, onMapClick }) {
     }
   }
 
-  function showUserLocation(latlng, accuracy = 50) {
+  function showUserLocation(latlng, accuracy = 50, { immediate = false } = {}) {
     if (!map) return;
     if (userLayer) map.removeLayer(userLayer);
     userLayer = L.layerGroup().addTo(map);
@@ -178,7 +209,7 @@ export function createMapController({ container, onSelectReport, onMapClick }) {
       zIndexOffset: 900
     }).addTo(userLayer);
 
-    if (prefersReducedMotion()) {
+    if (immediate || prefersReducedMotion()) {
       map.setView(latlng, 16);
     } else {
       map.flyTo(latlng, 16, { duration: 0.6 });
@@ -211,6 +242,10 @@ export function createMapController({ container, onSelectReport, onMapClick }) {
     return { lat: center.lat, lng: center.lng };
   }
 
+  function getBounds() {
+    return map ? map.getBounds() : null;
+  }
+
   function invalidateSize() {
     if (!map) return;
     window.setTimeout(() => map.invalidateSize(), 80);
@@ -231,6 +266,7 @@ export function createMapController({ container, onSelectReport, onMapClick }) {
     zoomIn,
     zoomOut,
     getCenter,
+    getBounds,
     invalidateSize
   };
 }

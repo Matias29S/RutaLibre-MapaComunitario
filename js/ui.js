@@ -137,26 +137,26 @@ export function createSheetController({ sheet, backdrop, title, body, closeButto
   };
 }
 
-export function showToast(message, type = 'success') {
+export function showToast(message, type = 'success', duration = 4800) {
   const region = document.getElementById('toast-region');
   if (!region) return;
 
   while (region.children.length >= 3) region.firstElementChild?.remove();
 
   const toast = document.createElement('div');
-  toast.className = `toast${type === 'error' ? ' toast--error' : ''}`;
+  toast.className = `toast${type === 'error' ? ' toast--error' : type === 'info' ? ' toast--info' : ''}`;
   toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
 
   const icon = document.createElement('span');
   icon.className = 'toast__icon';
-  icon.innerHTML = type === 'error' ? ICONS.alert : ICONS.check;
+  icon.innerHTML = type === 'error' ? ICONS.alert : type === 'info' ? ICONS.locate : ICONS.check;
 
   const text = document.createElement('span');
   text.textContent = message;
 
   toast.append(icon, text);
   region.append(toast);
-  window.setTimeout(() => toast.remove(), 4800);
+  window.setTimeout(() => toast.remove(), duration);
 }
 
 export function announce(message) {

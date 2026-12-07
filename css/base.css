@@ -162,6 +162,40 @@ img {
   text-align: center;
 }
 
+.boot-error {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(8, 28, 24, 0.62);
+}
+
+.boot-error__card {
+  width: min(520px, 100%);
+  padding: 28px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+}
+
+.boot-error__card h1 {
+  margin-bottom: 10px;
+  font-size: 1.35rem;
+}
+
+.boot-error__card p {
+  margin-bottom: 20px;
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+
+.boot-error__card .btn {
+  min-width: 180px;
+}
+
 /* ---------- Botones ---------- */
 
 .btn {
