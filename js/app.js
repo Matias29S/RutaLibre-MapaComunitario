@@ -1,6 +1,13 @@
 /** Lógica principal de Ruta Libre. */
 
 import { CATEGORIES, priorityCategoriesFor } from './data.js';
+import { sharedModeEnabled } from './config.js';
+import {
+  castSharedVote,
+  createSharedReport,
+  fetchReports,
+  fetchUserVotes
+} from './api.js';
 import {
   getUserId,
   loadProfile,
@@ -66,14 +73,22 @@ const els = {
   sheetBackdrop: document.getElementById('sheet-backdrop'),
   sheetTitle: document.getElementById('sheet-title'),
   sheetBody: document.getElementById('sheet-body'),
-  sheetClose: document.getElementById('sheet-close')
+  sheetClose: document.getElementById('sheet-close'),
+  syncStatus: document.getElementById('sync-status'),
+  syncStatusText: document.getElementById('sync-status-text')
 };
+
+const SHARED = sharedModeEnabled();
 
 const state = {
   profile: loadProfile(),
-  reports: loadReports(),
-  votes: loadVotes(),
+  reports: SHARED ? [] : loadReports(),
+  votes: SHARED ? {} : loadVotes(),
   userId: getUserId(),
+  shared: SHARED,
+  sharedOnline: false,
+  loadingRemote: SHARED,
+  refreshing: false,
   filters: {
     categories: new Set(ALL_CATEGORY_IDS),
     status: 'todos',
@@ -99,6 +114,177 @@ let initialLocationRequested = false;
 
 const LOCATION_HINT_KEY = 'rutalibre.v1.locationHint';
 
+/* ---------- Reportes compartidos ---------- */
+
+let sharedPollTimer = null;
+
+function updateSyncStatus() {
+  if (!els.syncStatus || !els.syncStatusText) return;
+  els.syncStatus.hidden = false;
+
+  if (!state.shared) {
+    els.syncStatus.className = 'map-status map-status--local';
+    els.syncStatusText.textContent = 'Modo demo local';
+    return;
+  }
+
+  if (state.loadingRemote) {
+    els.syncStatus.className = 'map-status map-status--loading';
+    els.syncStatusText.textContent = 'Conectando…';
+    return;
+  }
+
+  if (state.sharedOnline) {
+    els.syncStatus.className = 'map-status map-status--online';
+    els.syncStatusText.textContent = 'Comunidad en línea';
+  } else {
+    els.syncStatus.className = 'map-status map-status--offline';
+    els.syncStatusText.textContent = 'Sin conexión';
+  }
+}
+
+async function startSharedMode() {
+  window.addEventListener('online', handleBrowserOnline);
+  window.addEventListener('offline', handleBrowserOffline);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshSharedReports();
+  });
+
+  await loadSharedReports({ initial: true });
+  startSharedPolling();
+}
+
+async function loadSharedReports({ initial = false } = {}) {
+  state.loadingRemote = true;
+  state.sharedOnline = false;
+  if (initial) state.reports = [];
+  updateSyncStatus();
+  render();
+
+  try {
+    const [reports, votes] = await Promise.all([
+      fetchReports(),
+      fetchUserVotes(state.userId).catch(() => ({}))
+    ]);
+
+    state.reports = reports;
+    state.votes = votes;
+    state.sharedOnline = true;
+    state.loadingRemote = false;
+    updateSyncStatus();
+    render();
+
+    if (!reports.length) {
+      showEmptySharedNotice();
+    } else if (initial) {
+      showToast('Reportes de la comunidad actualizados.', 'info');
+    }
+  } catch (error) {
+    state.loadingRemote = false;
+    state.sharedOnline = false;
+    updateSyncStatus();
+
+    if (initial) {
+      state.reports = loadReports();
+      state.votes = loadVotes();
+      render();
+      showSharedErrorNotice();
+    } else {
+      showToast(
+        error?.message || 'No pudimos actualizar los reportes compartidos.',
+        'error'
+      );
+    }
+  }
+}
+
+async function retrySharedMode() {
+  hideMapNotice();
+  await loadSharedReports({ initial: true });
+}
+
+function startSharedPolling() {
+  if (sharedPollTimer) return;
+  sharedPollTimer = window.setInterval(refreshSharedReports, 15000);
+}
+
+async function refreshSharedReports() {
+  if (!state.shared || state.refreshing || state.loadingRemote || document.hidden) return;
+
+  state.refreshing = true;
+  try {
+    const wasOnline = state.sharedOnline;
+    const [reports, votes] = await Promise.all([
+      fetchReports(),
+      wasOnline
+        ? Promise.resolve(state.votes)
+        : fetchUserVotes(state.userId).catch(() => ({}))
+    ]);
+    const changed = reportsSignature(reports) !== reportsSignature(state.reports);
+
+    state.reports = reports;
+    if (!wasOnline) {
+      state.votes = votes;
+      state.sharedOnline = true;
+      updateSyncStatus();
+      if (els.noticeText.textContent.startsWith('No pudimos conectar con los reportes compartidos')) {
+        hideMapNotice();
+      }
+      showToast('Volvimos a conectar con la comunidad.', 'info');
+    }
+    if (changed) render({ manageNotice: false });
+  } catch {
+    if (state.sharedOnline) {
+      state.sharedOnline = false;
+      updateSyncStatus();
+      showToast('Se perdió la conexión con los reportes compartidos.', 'error');
+    }
+  } finally {
+    state.refreshing = false;
+  }
+}
+
+function reportsSignature(reports) {
+  return reports
+    .map((report) => `${report.id}:${report.status}:${report.confirms}:${report.lastActivityAt}`)
+    .join('|');
+}
+
+function handleBrowserOnline() {
+  if (state.shared) refreshSharedReports();
+}
+
+function handleBrowserOffline() {
+  if (!state.shared || !state.sharedOnline) return;
+  state.sharedOnline = false;
+  updateSyncStatus();
+  showToast(
+    'Sin conexión. Los reportes compartidos no se actualizarán hasta que vuelvas a internet.',
+    'error'
+  );
+}
+
+function showSharedErrorNotice() {
+  showMapNotice({
+    text: 'No pudimos conectar con los reportes compartidos. Estás viendo la demo local.',
+    primaryLabel: 'Reintentar',
+    onPrimary: retrySharedMode,
+    variant: 'info'
+  });
+}
+
+function showEmptySharedNotice() {
+  showMapNotice({
+    text: 'Todavía no hay reportes en la comunidad. Podés crear el primero.',
+    primaryLabel: 'Reportar',
+    onPrimary: () => {
+      hideMapNotice();
+      openReportSheet();
+    },
+    variant: 'info'
+  });
+}
+
 /* ---------- Inicio ---------- */
 
 function init() {
@@ -108,6 +294,9 @@ function init() {
   setupMap();
   setInitialFilters(state.profile);
   render();
+  updateSyncStatus();
+
+  if (state.shared) startSharedMode();
 
   if (!state.profile) {
     showOnboarding();
@@ -212,7 +401,7 @@ function getVisibleReports() {
     });
 }
 
-function render() {
+function render({ manageNotice = true } = {}) {
   const visible = getVisibleReports();
   state.visibleReports = visible;
   mapController?.renderReports(visible);
@@ -229,9 +418,14 @@ function render() {
     firstRender = false;
   }
 
-  if (state.picking) return;
+  if (state.picking || !manageNotice) return;
 
-  if (!visible.length) {
+  if (state.loadingRemote) {
+    showMapNotice({
+      text: 'Cargando los reportes de la comunidad…',
+      variant: 'info'
+    });
+  } else if (!visible.length) {
     showMapNotice({
       text: 'No hay reportes con estos filtros.',
       primaryLabel: 'Ver todos',
@@ -968,7 +1162,7 @@ function clearPhotoError() {
   }
 }
 
-function submitReport(event) {
+async function submitReport(event) {
   event.preventDefault();
   if (!state.draft) return;
 
@@ -1003,6 +1197,25 @@ function submitReport(event) {
     source: 'user'
   };
 
+  if (state.shared) {
+    const submitButton = document.getElementById('btn-submit-report');
+    setButtonBusy(submitButton, true, 'Publicando…');
+
+    try {
+      const saved = await createSharedReport(report);
+      state.sharedOnline = true;
+      updateSyncStatus();
+      finishPublishedReport(saved);
+    } catch (error) {
+      setButtonBusy(submitButton, false);
+      setFormError(
+        error?.message ||
+          'No pudimos publicar el reporte. Revisá tu conexión a internet y probá de nuevo.'
+      );
+    }
+    return;
+  }
+
   const nextReports = [report, ...state.reports];
   const result = saveReports(nextReports);
   if (!result.ok) {
@@ -1011,6 +1224,11 @@ function submitReport(event) {
   }
 
   state.reports = nextReports;
+  finishPublishedReport(report);
+}
+
+function finishPublishedReport(report) {
+  state.reports = [report, ...state.reports.filter((item) => item.id !== report.id)];
   state.draft = null;
   mapController?.clearDraftLocation();
   sheet.close();
@@ -1073,6 +1291,11 @@ function handleVote(reportId, type) {
     return;
   }
 
+  if (state.shared) {
+    sendSharedVote(reportId, type, report);
+    return;
+  }
+
   const now = new Date().toISOString();
   const updated = { ...report, lastActivityAt: now };
   let message = '';
@@ -1121,6 +1344,52 @@ function handleVote(reportId, type) {
   render();
   showToast(message);
   announce(message);
+}
+
+async function sendSharedVote(reportId, type, previousReport) {
+  const button = els.sheetBody.querySelector(`[data-vote="${type}"]`);
+  setButtonBusy(button, true, 'Enviando…');
+
+  try {
+    const saved = await castSharedVote(reportId, state.userId, type);
+    const now = new Date().toISOString();
+    const nextVotes = {
+      ...state.votes,
+      [reportId]: { type, at: now, userId: state.userId }
+    };
+
+    state.sharedOnline = true;
+    state.votes = nextVotes;
+    state.reports = state.reports.map((item) => (item.id === reportId ? saved : item));
+
+    const message = sharedVoteMessage(saved, previousReport, type);
+    updateSyncStatus();
+    sheet.update({
+      content: detailHTML(saved, nextVotes[reportId])
+    });
+    bindDetail(saved);
+    sheet.focus();
+    render();
+    showToast(message);
+    announce(message);
+  } catch (error) {
+    setButtonBusy(button, false);
+    showToast(
+      error?.message || 'No pudimos enviar tu respuesta. Revisá tu conexión a internet.',
+      'error'
+    );
+  }
+}
+
+function sharedVoteMessage(saved, previousReport, type) {
+  if (type === 'confirmar') {
+    if (saved.status === 'confirmado' && previousReport.status !== 'confirmado') {
+      return 'Gracias. El reporte ahora figura como confirmado por la comunidad.';
+    }
+    return 'Gracias. Tu confirmación quedó registrada.';
+  }
+  if (type === 'solucionado') return 'Marcamos el reporte como solucionado.';
+  return 'Gracias. Marcamos la información como actualizada.';
 }
 
 init();

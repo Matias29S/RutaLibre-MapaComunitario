@@ -16,6 +16,7 @@ La aplicación está pensada para personas mayores y personas con discapacidad m
 - Ubicación actual del dispositivo o selección sobre el mapa (incluye opción “usar el centro”).
 - Detalle de cada reporte con fecha, comentario, foto y confirmaciones.
 - Verificación comunitaria: sigue igual, está solucionado o la información cambió.
+- Reportes compartidos entre dispositivos mediante Supabase, con modo demo local de respaldo.
 - Vista en lista como alternativa accesible al mapa.
 - Preferencia de texto más grande y perfil editable.
 - Reportes de ejemplo en la zona del Congreso (CABA) para probar la aplicación.
@@ -55,15 +56,42 @@ El repositorio incluye el flujo de trabajo `.github/workflows/pages.yml`.
 3. En **Source**, elegir **GitHub Actions**.
 4. El sitio se publica en `https://matias29s.github.io/RutaLibre-MapaComunitario/`.
 
+### Activar los reportes compartidos (Supabase)
+
+Sin esta configuración la app funciona en **modo demo local**: cada navegador ve sus propios reportes de ejemplo. Para que todas las personas vean los reportes de las demás:
+
+1. Crear un proyecto gratuito en [supabase.com](https://supabase.com).
+2. En el proyecto, abrir **SQL Editor**, pegar todo el contenido de [`supabase/setup.sql`](supabase/setup.sql) y ejecutarlo una sola vez. Eso crea las tablas, las reglas de seguridad, la función para votar y 14 reportes de ejemplo.
+3. Ir a **Project Settings → API** y copiar:
+   - **Project URL**
+   - **anon public** (la clave pública)
+4. Completar esos dos valores en [`js/config.js`](js/config.js):
+
+   ```js
+   export const SUPABASE_URL = 'https://tu-proyecto.supabase.co';
+   export const SUPABASE_ANON_KEY = 'eyJ...';
+   ```
+
+5. Volver a subir los cambios (`git push`) para que GitHub Pages publique la versión conectada.
+
+La clave `anon` está pensada para usarse en el navegador y es segura de publicar. **Nunca** uses la clave `service_role` en `js/config.js` ni en ningún archivo del sitio: esa clave saltea todas las reglas de seguridad.
+
+Para comprobar que funciona, abrir la URL pública en dos dispositivos o navegadores distintos (por ejemplo, una computadora y un celular con datos móviles), crear un reporte en uno y esperar unos segundos: debe aparecer en el otro. El indicador junto al contador de reportes muestra **“Comunidad en línea”** cuando la conexión está activa.
+
+Si Supabase no responde, la app avisa y vuelve automáticamente a la demo local para no quedar inutilizable.
+
 ## Datos y privacidad
 
-Esta versión es una demostración funcional sin servidor ni cuentas:
+Esta versión es una demostración funcional sin cuentas de usuario:
 
-- El perfil, los reportes y las confirmaciones se guardan en `localStorage`, solo en el navegador de cada persona.
-- En el primer inicio se cargan 14 reportes de ejemplo. Las fotos agregadas se comprimen antes de guardarse.
-- La ubicación solo se pide al abrir la app y se usa para centrar el mapa en el dispositivo; no se envía a ningún servidor.
-- No hay sincronización real entre dispositivos todavía. Para una versión colaborativa abierta hace falta un backend.
+- El perfil y la preferencia de texto grande se guardan en `localStorage`, solo en el navegador de cada persona.
+- Los reportes y las confirmaciones se guardan en Supabase y son visibles para todas las personas que abren la app.
+- Las fotos se comprimen antes de enviarse y se guardan como texto dentro de la base de datos, para no necesitar otro servicio. Por eso el tamaño máximo es acotado.
+- La ubicación se usa para centrar el mapa y para el reporte que la persona decide publicar. No se envía en segundo plano.
 - No se piden diagnósticos ni información médica. La edad y la condición de movilidad solo ordenan los reportes y ajustan la interfaz.
+- Sin cuentas, la identificación para votar es un valor aleatorio guardado en el navegador. Si alguien borra los datos del navegador puede volver a votar; es una limitación aceptada para esta demo.
+- Las reglas de Supabase permiten crear reportes nuevos, pero no modificarlos ni borrarlos desde el cliente. Cambiar el estado o sumar confirmaciones solo se puede hacer mediante la función `cast_vote`.
+- Al ser un sitio público sin moderación, no debe usarse con información sensible ni como certificación oficial de accesibilidad.
 
 Para volver al estado inicial durante el desarrollo, ejecutar en la consola del navegador:
 
@@ -71,6 +99,8 @@ Para volver al estado inicial durante el desarrollo, ejecutar en la consola del 
 localStorage.clear();
 location.reload();
 ```
+
+Eso borra el perfil y el identificador local, pero no los reportes ya publicados en Supabase. Para vaciar la base compartida hay que hacerlo desde el panel de Supabase.
 
 ## Accesibilidad
 
@@ -92,12 +122,16 @@ css/
   components.css    Ventanas, formularios, filtros y detalle
 js/
   app.js            Estado y lógica de la aplicación
+  api.js            Cliente REST de Supabase
+  config.js         URL y clave pública de Supabase
   data.js           Categorías, estados, perfiles y datos de ejemplo
   map.js            Integración con Leaflet
-  storage.js        Persistencia en localStorage
+  storage.js        Persistencia local y respaldo
   templates.js      Plantillas HTML
   ui.js             Ventanas, avisos e iconos
   utils.js          Fechas, texto seguro y compresión de imágenes
+supabase/
+  setup.sql         Tablas, reglas de seguridad, votos y datos de ejemplo
 vendor/
   leaflet/          Leaflet 1.9.4 (CSS, JS, imágenes y licencia)
 assets/logo.svg
@@ -109,14 +143,15 @@ manifest.webmanifest
 - HTML, CSS y JavaScript sin frameworks.
 - [Leaflet](https://leafletjs.com/) 1.9.4, incluido localmente en `vendor/leaflet/`.
 - Mosaicos de [OpenStreetMap](https://www.openstreetmap.org/copyright), con el estilo humanitario de [HOT](https://www.hotosm.org/) como respaldo.
-- `localStorage` para la persistencia de la demo.
+- [Supabase](https://supabase.com/) para los reportes compartidos, usando su API REST sin SDK.
+- `localStorage` para el perfil y como respaldo cuando no hay conexión.
 
 ## Próximos pasos sugeridos
 
-1. Backend con cuentas y base de datos (Supabase, Firebase o API propia) para que los reportes sean realmente compartidos.
-2. Moderación y límites de publicación para evitar spam.
+1. Cuentas opcionales o moderación para evitar spam y contenido ofensivo.
+2. Límites de publicación por dispositivo y por rango de tiempo.
 3. Panel municipal para filtrar zonas, asignar cuadrillas y marcar reparaciones.
-4. Fotos alojadas en un servicio de archivos, no dentro de `localStorage`.
+4. Fotos alojadas en un servicio de archivos en lugar de la base de datos.
 5. Geocodificación inversa para mostrar una dirección aproximada.
 6. Notificaciones cuando cambia el estado de un reporte propio.
 7. Pruebas de usabilidad con personas mayores y personas con movilidad reducida.

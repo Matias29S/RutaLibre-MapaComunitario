@@ -1,0 +1,204 @@
+-- Ruta Libre — Base de datos compartida (Supabase / PostgreSQL)
+--
+-- Cómo usarlo:
+--   1. Crear un proyecto en https://supabase.com
+--   2. Abrir "SQL Editor" y pegar todo este archivo.
+--   3. Ejecutarlo una sola vez.
+--
+-- Después copiar la "Project URL" y la clave pública "anon" en js/config.js.
+-- NUNCA pongas la clave "service_role" en el navegador.
+
+-- ---------- Tablas ----------
+
+create table if not exists public.reports (
+  id text primary key check (char_length(id) between 1 and 100),
+  category_id text not null check (
+    category_id in (
+      'vereda-rota',
+      'sin-rampa',
+      'rampa-bloqueada',
+      'rampa-deteriorada',
+      'ascensor',
+      'escaleras',
+      'obstaculos',
+      'cruce',
+      'superficie',
+      'otro'
+    )
+  ),
+  lat double precision not null check (lat between -90 and 90),
+  lng double precision not null check (lng between -180 and 180),
+  status text not null default 'pendiente' check (
+    status in ('pendiente', 'confirmado', 'actualizado', 'solucionado', 'desactualizado')
+  ),
+  confirms integer not null default 0 check (confirms >= 0),
+  comment text not null default '' check (char_length(comment) <= 280),
+  photo text check (
+    photo is null
+    or (photo like 'data:image/%' and char_length(photo) <= 700000)
+  ),
+  created_at timestamptz not null default now(),
+  last_activity_at timestamptz not null default now(),
+  source text not null default 'user' check (source in ('user', 'demo'))
+);
+
+create index if not exists reports_created_at_idx on public.reports (created_at desc);
+
+create table if not exists public.votes (
+  report_id text not null references public.reports (id) on delete cascade,
+  user_id text not null check (char_length(user_id) between 4 and 80),
+  type text not null check (type in ('confirmar', 'solucionado', 'actualizado')),
+  created_at timestamptz not null default now(),
+  primary key (report_id, user_id)
+);
+
+create index if not exists votes_user_id_idx on public.votes (user_id);
+
+-- ---------- Seguridad por fila (RLS) ----------
+
+alter table public.reports enable row level security;
+alter table public.votes enable row level security;
+
+drop policy if exists "reports_select_public" on public.reports;
+create policy "reports_select_public"
+  on public.reports
+  for select
+  using (true);
+
+-- Cualquier persona puede crear un reporte nuevo, pero no puede crearlo ya
+-- "confirmado" ni modificar reportes existentes desde el cliente.
+drop policy if exists "reports_insert_public" on public.reports;
+create policy "reports_insert_public"
+  on public.reports
+  for insert
+  with check (status = 'pendiente' and confirms = 0 and source = 'user');
+
+drop policy if exists "votes_select_public" on public.votes;
+create policy "votes_select_public"
+  on public.votes
+  for select
+  using (true);
+
+grant usage on schema public to anon, authenticated;
+grant select, insert on public.reports to anon, authenticated;
+grant select on public.votes to anon, authenticated;
+
+revoke update, delete on public.reports from anon, authenticated;
+revoke insert, update, delete on public.votes from anon, authenticated;
+
+-- ---------- Votar y confirmar (una sola vez por persona y reporte) ----------
+
+create or replace function public.cast_vote(
+  p_report_id text,
+  p_user_id text,
+  p_type text
+)
+returns public.reports
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_report public.reports;
+  v_inserted boolean;
+begin
+  if p_type not in ('confirmar', 'solucionado', 'actualizado') then
+    raise exception 'Tipo de confirmación inválido.';
+  end if;
+
+  if p_user_id is null or p_user_id !~ '^[A-Za-z0-9_-]{4,80}$' then
+    raise exception 'Identificador de usuario inválido.';
+  end if;
+
+  if not exists (select 1 from public.reports where id = p_report_id) then
+    raise exception 'El reporte ya no existe.';
+  end if;
+
+  insert into public.votes (report_id, user_id, type, created_at)
+  values (p_report_id, p_user_id, p_type, now())
+  on conflict (report_id, user_id) do nothing;
+
+  v_inserted := found;
+
+  -- Si la persona ya había votado, se devuelve el estado actual sin sumar
+  -- otra confirmación. Así un reintento por mala conexión no duplica el voto.
+  if v_inserted then
+    update public.reports
+    set
+      confirms = confirms + (case when p_type = 'confirmar' then 1 else 0 end),
+      status = case
+        when p_type = 'solucionado' then 'solucionado'
+        when p_type = 'actualizado' then 'actualizado'
+        when p_type = 'confirmar' then
+          case
+            when status in ('pendiente', 'actualizado', 'desactualizado')
+              and confirms + 1 >= 2
+              then 'confirmado'
+            else status
+          end
+        else status
+      end,
+      last_activity_at = now()
+    where id = p_report_id
+    returning * into v_report;
+  else
+    select * into v_report from public.reports where id = p_report_id;
+  end if;
+
+  return v_report;
+end;
+$$;
+
+revoke all on function public.cast_vote(text, text, text) from public;
+grant execute on function public.cast_vote(text, text, text) to anon, authenticated;
+
+-- ---------- Reportes de ejemplo (opcional) ----------
+-- Se insertan una sola vez. Las fechas son relativas al momento de ejecutar
+-- este archivo, para que el mapa se vea actualizado.
+
+insert into public.reports
+  (id, category_id, lat, lng, status, confirms, comment, created_at, last_activity_at, source)
+values
+  ('seed-1', 'vereda-rota', -34.6089, -58.3842, 'confirmado', 6,
+   'Las baldosas están levantadas frente a la parada del colectivo. La silla pasa con mucha dificultad.',
+   now() - interval '5 days', now() - interval '5 days', 'demo'),
+  ('seed-2', 'rampa-bloqueada', -34.6073, -58.3812, 'confirmado', 4,
+   'Un auto quedó estacionado sobre la rampa de la esquina. No se puede bajar con silla de ruedas.',
+   now() - interval '2 days', now() - interval '2 days', 'demo'),
+  ('seed-3', 'rampa-deteriorada', -34.6106, -58.3868, 'pendiente', 1,
+   'La rampa tiene un pozo en la unión con la vereda. Conviene pasar despacio.',
+   now() - interval '9 days', now() - interval '9 days', 'demo'),
+  ('seed-4', 'ascensor', -34.6058, -58.3790, 'confirmado', 3,
+   'El ascensor de la estación está fuera de servicio desde ayer. No hay aviso en la entrada.',
+   now() - interval '1 day', now() - interval '1 day', 'demo'),
+  ('seed-5', 'escaleras', -34.6121, -58.3831, 'pendiente', 1,
+   'Para entrar al centro cultural solo hay escaleras. No encontré una entrada alternativa.',
+   now() - interval '14 days', now() - interval '14 days', 'demo'),
+  ('seed-6', 'obstaculos', -34.6097, -58.3769, 'actualizado', 2,
+   'Un puesto de diarios ocupa casi toda la vereda. Queda un paso muy angosto al costado.',
+   now() - interval '4 days', now() - interval '4 days', 'demo'),
+  ('seed-7', 'cruce', -34.6064, -58.3877, 'confirmado', 5,
+   'El semáforo no tiene rampa y el tiempo de cruce es muy corto para una persona mayor.',
+   now() - interval '8 days', now() - interval '8 days', 'demo'),
+  ('seed-8', 'superficie', -34.6133, -58.3760, 'pendiente', 1,
+   'Hay adoquines sueltos y un pozo en la calle. El carro de compras se traba.',
+   now() - interval '11 days', now() - interval '11 days', 'demo'),
+  ('seed-9', 'vereda-rota', -34.6045, -58.3844, 'desactualizado', 2,
+   'Las raíces de un árbol levantaron varias baldosas. Hace tiempo que nadie confirma si sigue igual.',
+   now() - interval '70 days', now() - interval '70 days', 'demo'),
+  ('seed-10', 'rampa-bloqueada', -34.6114, -58.3898, 'solucionado', 3,
+   'Un contenedor bloqueaba la rampa. Ya lo retiraron y ahora se puede pasar.',
+   now() - interval '40 days', now() - interval '40 days', 'demo'),
+  ('seed-11', 'sin-rampa', -34.6002, -58.3788, 'confirmado', 4,
+   'El acceso a la plaza tiene un escalón alto. No hay rampa ni acceso alternativo.',
+   now() - interval '6 days', now() - interval '6 days', 'demo'),
+  ('seed-12', 'otro', -34.6150, -58.3820, 'pendiente', 1,
+   'Hay una obra en la vereda sin vallado ni señalización. Se camina por la calle.',
+   now() - interval '3 days', now() - interval '3 days', 'demo'),
+  ('seed-13', 'rampa-deteriorada', -34.6027, -58.3869, 'confirmado', 3,
+   'La rampa está partida en el borde. Con bastón es fácil tropezar.',
+   now() - interval '21 days', now() - interval '21 days', 'demo'),
+  ('seed-14', 'vereda-rota', -34.6172, -58.3880, 'solucionado', 2,
+   'La vereda estaba rota en toda la cuadra. El municipio la reparó la semana pasada.',
+   now() - interval '30 days', now() - interval '30 days', 'demo')
+on conflict (id) do nothing;
