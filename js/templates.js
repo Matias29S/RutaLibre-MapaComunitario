@@ -375,7 +375,7 @@ export function profileHTML(profile) {
 
       <fieldset class="fieldset">
         <legend>Edad</legend>
-        <p class="hint">Nos ayuda a elegir un tamaño de texto cómodo.</p>
+        <p class="hint">Es opcional. Podés elegir “Prefiero no decir”.</p>
         <div class="choice-grid">${ageChoicesHTML(profile.ageRange, 'profile-age')}</div>
       </fieldset>
 
@@ -388,17 +388,6 @@ export function profileHTML(profile) {
       <div id="profile-priority-preview" class="priority-preview">
         ${priorityPreviewHTML(profile.mobility)}
       </div>
-
-      <label class="switch-row" for="profile-large-text">
-        <span class="switch-row__text">
-          <strong>Texto más grande</strong>
-          <small>Aumenta el tamaño de letra en toda la aplicación.</small>
-        </span>
-        <span class="switch">
-          <input type="checkbox" id="profile-large-text" ${profile.largeText ? 'checked' : ''}>
-          <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
-        </span>
-      </label>
 
       <div class="sheet-footer sheet-footer--split">
         <button type="button" class="btn btn-secondary" data-close-profile>Cancelar</button>

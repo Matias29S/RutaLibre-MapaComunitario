@@ -20,7 +20,7 @@ La aplicación está pensada para personas mayores y personas con discapacidad m
 - Comentarios abiertos de la comunidad en cada reporte, sin mostrar nombres.
 - Reportes compartidos entre dispositivos mediante Supabase, con modo demo local de respaldo.
 - Vista en lista como alternativa accesible al mapa.
-- Preferencia de texto más grande y perfil editable.
+- Perfil editable con edad y condición de movilidad.
 - Reportes de ejemplo en la zona del Congreso (CABA) para probar la aplicación.
 
 ## Cómo ejecutarla
@@ -91,7 +91,7 @@ Si Supabase no responde, la app avisa y vuelve automáticamente a la demo local 
 
 Esta versión es una demostración funcional sin cuentas de usuario:
 
-- El perfil y la preferencia de texto grande se guardan en `localStorage`, solo en el navegador de cada persona.
+- El perfil se guarda en `localStorage`, solo en el navegador de cada persona.
 - Los reportes y las confirmaciones se guardan en Supabase y son visibles para todas las personas que abren la app.
 - Las fotos se comprimen antes de enviarse y se guardan como texto dentro de la base de datos, para no necesitar otro servicio. Por eso el tamaño máximo es acotado.
 - La ubicación se usa para centrar el mapa y para el reporte que la persona decide publicar. No se envía en segundo plano.
@@ -119,7 +119,6 @@ Eso borra el perfil y el identificador local, pero no los reportes ya publicados
 - Anuncios con regiones `aria-live`, etiquetas accesibles y formularios con errores claros.
 - Vista en lista para consultar los reportes sin depender del mapa.
 - Respeto por `prefers-reduced-motion`.
-- Texto ampliable desde “Mi perfil”.
 
 ## Estructura
 

@@ -33,7 +33,6 @@ export function loadProfile() {
     return {
       ageRange: typeof profile.ageRange === 'string' ? profile.ageRange : 'prefiero-no',
       mobility: typeof profile.mobility === 'string' ? profile.mobility : 'prefiero-no',
-      largeText: Boolean(profile.largeText),
       skipped: Boolean(profile.skipped),
       completedAt: profile.completedAt || null
     };

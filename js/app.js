@@ -328,7 +328,6 @@ function init() {
     showOnboarding();
   } else {
     hideOnboarding({ focus: false });
-    applyTextSize();
     requestInitialLocation();
   }
   window.__rutalibreReady = true;
@@ -730,13 +729,11 @@ function setupOnboarding() {
       els.onboardingForm.querySelector('input[name="onboarding-age"]:checked')?.value || 'prefiero-no';
     const mobility =
       els.onboardingForm.querySelector('input[name="onboarding-mobility"]:checked')?.value || 'prefiero-no';
-    const largeText = ageRange === '60-74' || ageRange === '75-mas';
 
     completeOnboarding(
       {
         ageRange,
         mobility,
-        largeText,
         skipped: false,
         completedAt: new Date().toISOString()
       },
@@ -749,7 +746,6 @@ function setupOnboarding() {
       {
         ageRange: 'prefiero-no',
         mobility: 'prefiero-no',
-        largeText: false,
         skipped: true,
         completedAt: new Date().toISOString()
       },
@@ -767,7 +763,6 @@ function completeOnboarding(profile, message) {
     showToast('No pudimos guardar tus preferencias en este dispositivo.', 'error');
   }
   state.profile = profile;
-  applyTextSize();
   setInitialFilters(profile);
   hideOnboarding({ focus: true });
   render();
@@ -795,10 +790,6 @@ function hideOnboarding({ focus }) {
   if (focus) {
     requestAnimationFrame(() => els.map.focus({ preventScroll: true }));
   }
-}
-
-function applyTextSize() {
-  document.documentElement.classList.toggle('text-large', Boolean(state.profile?.largeText));
 }
 
 /* ---------- Perfil ---------- */
@@ -834,14 +825,12 @@ function bindProfileForm() {
       form.querySelector('input[name="profile-age"]:checked')?.value || 'prefiero-no';
     const mobility =
       form.querySelector('input[name="profile-mobility"]:checked')?.value || 'prefiero-no';
-    const largeText = Boolean(form.querySelector('#profile-large-text')?.checked);
     const wasPriorityMode = state.filters.mode === 'priority';
 
     const nextProfile = {
       ...state.profile,
       ageRange,
       mobility,
-      largeText,
       skipped: false,
       completedAt: state.profile.completedAt || new Date().toISOString()
     };
@@ -850,7 +839,6 @@ function bindProfileForm() {
       showToast('No pudimos guardar los cambios en este dispositivo.', 'error');
     }
     state.profile = nextProfile;
-    applyTextSize();
 
     if (wasPriorityMode) {
       const priority = priorityCategoriesFor(mobility);
