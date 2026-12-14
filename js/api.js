@@ -12,14 +12,22 @@ const VOTES_URL = `${API}/rest/v1/votes`;
 const RPC_URL = `${API}/rest/v1/rpc/cast_vote`;
 
 const MAX_PHOTO_LENGTH = 700000;
+const LEGACY_JWT_KEY = SUPABASE_ANON_KEY.startsWith('eyJ');
 
 function requestHeaders(extra = {}) {
-  return {
+  const headers = {
     apikey: SUPABASE_ANON_KEY,
-    Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
     'Content-Type': 'application/json',
     ...extra
   };
+
+  // Las claves nuevas (sb_publishable_...) no son JWT y deben ir solo en
+  // "apikey". Las claves antiguas "anon" (eyJ...) también usan Authorization.
+  if (LEGACY_JWT_KEY) {
+    headers.Authorization = `Bearer ${SUPABASE_ANON_KEY}`;
+  }
+
+  return headers;
 }
 
 async function request(url, options = {}) {

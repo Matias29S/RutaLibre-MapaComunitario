@@ -62,19 +62,24 @@ Sin esta configuración la app funciona en **modo demo local**: cada navegador v
 
 1. Crear un proyecto gratuito en [supabase.com](https://supabase.com).
 2. En el proyecto, abrir **SQL Editor**, pegar todo el contenido de [`supabase/setup.sql`](supabase/setup.sql) y ejecutarlo una sola vez. Eso crea las tablas, las reglas de seguridad, la función para votar y 14 reportes de ejemplo.
-3. Ir a **Project Settings → API** y copiar:
-   - **Project URL**
-   - **anon public** (la clave pública)
-4. Completar esos dos valores en [`js/config.js`](js/config.js):
+3. Copiar la URL del proyecto:
+   - En Supabase, ir a **Integrations → Data API**.
+   - Copiar la **API URL** (empieza con `https://` y termina en `.supabase.co`).
+   - También se puede armar con el identificador del proyecto que aparece en la barra de direcciones: `https://<identificador>.supabase.co`.
+4. Copiar la clave pública:
+   - Ir a **Settings → API Keys**.
+   - Copiar la **Publishable key** (empieza con `sb_publishable_...`).
+   - Si el proyecto todavía usa las claves anteriores, copiar la **anon** key (empieza con `eyJ...`).
+5. Completar esos dos valores en [`js/config.js`](js/config.js):
 
    ```js
    export const SUPABASE_URL = 'https://tu-proyecto.supabase.co';
-   export const SUPABASE_ANON_KEY = 'eyJ...';
+   export const SUPABASE_ANON_KEY = 'sb_publishable_...';
    ```
 
-5. Volver a subir los cambios (`git push`) para que GitHub Pages publique la versión conectada.
+6. Volver a subir los cambios (`git push`) para que GitHub Pages publique la versión conectada.
 
-La clave `anon` está pensada para usarse en el navegador y es segura de publicar. **Nunca** uses la clave `service_role` en `js/config.js` ni en ningún archivo del sitio: esa clave saltea todas las reglas de seguridad.
+La clave pública está pensada para usarse en el navegador y es segura de publicar. **Nunca** uses la clave secreta (`secret` o `service_role`) en `js/config.js` ni en ningún archivo del sitio: esa clave saltea todas las reglas de seguridad.
 
 Para comprobar que funciona, abrir la URL pública en dos dispositivos o navegadores distintos (por ejemplo, una computadora y un celular con datos móviles), crear un reporte en uno y esperar unos segundos: debe aparecer en el otro. El indicador junto al contador de reportes muestra **“Comunidad en línea”** cuando la conexión está activa.
 
