@@ -12,8 +12,8 @@
  * Si los dos valores quedan vacíos, la app funciona en modo demo local.
  */
 
-export const SUPABASE_URL = '';
-export const SUPABASE_ANON_KEY = '';
+export const SUPABASE_URL = 'https://luwualewrweedaxzascl.supabase.co';
+export const SUPABASE_ANON_KEY = 'sb_publishable_v4kJZvCUwTdauO-wmrx8GQ_TylMWSph';
 
 export function sharedModeEnabled() {
   return Boolean(SUPABASE_URL.trim() && SUPABASE_ANON_KEY.trim());

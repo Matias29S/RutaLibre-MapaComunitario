@@ -6,7 +6,11 @@
 import { CATEGORY_BY_ID, STATUSES } from './data.js';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config.js';
 
-const API = SUPABASE_URL.trim().replace(/\/$/, '');
+// Acepta tanto la URL base (https://xxx.supabase.co) como la que muestra
+// Supabase con /rest/v1 al final, para que nadie se equivoque al copiarla.
+const API = SUPABASE_URL.trim()
+  .replace(/\/+$/, '')
+  .replace(/\/rest\/v1$/i, '');
 const REPORTS_URL = `${API}/rest/v1/reports`;
 const VOTES_URL = `${API}/rest/v1/votes`;
 const RPC_URL = `${API}/rest/v1/rpc/cast_vote`;
