@@ -8,7 +8,8 @@ const KEYS = {
   profile: `${PREFIX}.profile`,
   reports: `${PREFIX}.reports`,
   user: `${PREFIX}.user`,
-  votes: `${PREFIX}.votes`
+  votes: `${PREFIX}.votes`,
+  comments: `${PREFIX}.comments`
 };
 
 export function getUserId() {
@@ -106,6 +107,40 @@ export function saveVotes(votes) {
   }
 }
 
+export function loadComments() {
+  try {
+    const raw = localStorage.getItem(KEYS.comments);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+
+    const result = {};
+    Object.entries(parsed).forEach(([reportId, list]) => {
+      if (!Array.isArray(list)) return;
+      const clean = list.map(normalizeComment).filter(Boolean);
+      if (clean.length) result[reportId] = clean;
+    });
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+export function saveComments(comments) {
+  try {
+    localStorage.setItem(KEYS.comments, JSON.stringify(comments));
+    return { ok: true };
+  } catch (error) {
+    const quotaExceeded = error?.name === 'QuotaExceededError' || error?.code === 22;
+    return {
+      ok: false,
+      error: quotaExceeded
+        ? 'No hay espacio suficiente en este dispositivo. Probá cerrando algunos reportes con foto.'
+        : 'No pudimos guardar tu comentario en este dispositivo.'
+    };
+  }
+}
+
 export function resetLocalData() {
   Object.values(KEYS).forEach((key) => {
     try {
@@ -138,7 +173,23 @@ function normalizeReport(report) {
     photo: typeof report.photo === 'string' && report.photo.startsWith('data:image/') ? report.photo : null,
     createdAt,
     lastActivityAt,
+    createdBy: typeof report.createdBy === 'string' ? report.createdBy : '',
     source: report.source === 'demo' ? 'demo' : 'user'
+  };
+}
+
+function normalizeComment(comment) {
+  if (!comment || typeof comment !== 'object') return null;
+  const body = typeof comment.body === 'string' ? comment.body.trim() : '';
+  if (!body) return null;
+  const createdAt = isValidDate(comment.createdAt) ? comment.createdAt : new Date().toISOString();
+
+  return {
+    id: typeof comment.id === 'string' && comment.id ? comment.id : uid('c'),
+    reportId: typeof comment.reportId === 'string' ? comment.reportId : '',
+    authorId: typeof comment.authorId === 'string' ? comment.authorId : '',
+    body: body.slice(0, 280),
+    createdAt
   };
 }
 

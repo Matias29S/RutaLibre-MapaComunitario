@@ -13,6 +13,7 @@ const API = SUPABASE_URL.trim()
   .replace(/\/rest\/v1$/i, '');
 const REPORTS_URL = `${API}/rest/v1/reports`;
 const VOTES_URL = `${API}/rest/v1/votes`;
+const COMMENTS_URL = `${API}/rest/v1/comments`;
 const RPC_URL = `${API}/rest/v1/rpc/cast_vote`;
 
 const MAX_PHOTO_LENGTH = 700000;
@@ -101,6 +102,38 @@ export async function createSharedReport(report) {
   return saved;
 }
 
+export async function fetchComments() {
+  const rows = await request(
+    `${COMMENTS_URL}?select=id,report_id,author_id,body,created_at&order=created_at.asc&limit=1000`
+  );
+  const grouped = {};
+  if (Array.isArray(rows)) {
+    rows.forEach((row) => {
+      const comment = rowToComment(row);
+      if (!comment) return;
+      (grouped[comment.reportId] ||= []).push(comment);
+    });
+  }
+  return grouped;
+}
+
+export async function createSharedComment({ id, reportId, authorId, body }) {
+  const rows = await request(`${COMMENTS_URL}?select=*`, {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({
+      id,
+      report_id: reportId,
+      author_id: authorId,
+      body: String(body || '').slice(0, 280)
+    })
+  });
+  const row = Array.isArray(rows) ? rows[0] : rows;
+  const saved = rowToComment(row);
+  if (!saved) throw new Error('El servidor no devolvió el comentario guardado.');
+  return saved;
+}
+
 export async function castSharedVote(reportId, userId, type) {
   const data = await request(RPC_URL, {
     method: 'POST',
@@ -139,7 +172,28 @@ function rowToReport(row) {
       typeof row.photo === 'string' && row.photo.startsWith('data:image/') ? row.photo : null,
     createdAt,
     lastActivityAt: normalizeDate(row.last_activity_at) || createdAt,
+    createdBy: typeof row.created_by === 'string' ? row.created_by : '',
     source: row.source === 'demo' ? 'demo' : 'user'
+  };
+}
+
+function rowToComment(row) {
+  if (!row || typeof row !== 'object') return null;
+  if (typeof row.id !== 'string' || !row.id) return null;
+  if (typeof row.report_id !== 'string' || !row.report_id) return null;
+
+  const body = typeof row.body === 'string' ? row.body.trim() : '';
+  if (!body) return null;
+
+  const createdAt = normalizeDate(row.created_at);
+  if (!createdAt) return null;
+
+  return {
+    id: row.id,
+    reportId: row.report_id,
+    authorId: typeof row.author_id === 'string' ? row.author_id : '',
+    body: body.slice(0, 280),
+    createdAt
   };
 }
 
@@ -156,7 +210,8 @@ function reportToRow(report) {
     lat: report.lat,
     lng: report.lng,
     comment: String(report.comment || '').slice(0, 280),
-    photo: report.photo || null
+    photo: report.photo || null,
+    created_by: String(report.createdBy || '').slice(0, 80)
   };
 }
 

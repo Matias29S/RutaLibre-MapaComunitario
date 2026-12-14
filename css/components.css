@@ -592,6 +592,99 @@
   font-weight: 600;
 }
 
+.mine-box {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.mine-box p {
+  margin: 4px 0 0;
+  color: var(--ink-soft);
+}
+
+/* ---------- Comentarios de la comunidad ---------- */
+
+.comments {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.comments h3 {
+  margin-bottom: 8px;
+  font-size: 1.05rem;
+}
+
+.comments h3:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.comments__count {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.comment-list {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.comment {
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+
+.comment__meta {
+  margin: 0 0 3px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.comment__meta strong {
+  color: var(--ink-soft);
+}
+
+.comment__body {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.comment-form {
+  display: grid;
+  gap: 8px;
+}
+
+.comment-form label {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.comment-form .hint {
+  margin: 0;
+}
+
+.comment-form textarea {
+  min-height: 84px;
+}
+
+.comment-form .btn {
+  justify-self: flex-start;
+}
+
 .disclaimer {
   margin: 20px 0 0;
   padding-top: 14px;

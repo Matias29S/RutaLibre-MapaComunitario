@@ -164,10 +164,11 @@ export function photoFieldHTML(photo) {
     <input type="file" id="report-photo" accept="image/*" hidden>`;
 }
 
-export function detailHTML(report, vote) {
+export function detailHTML({ report, vote = null, comments = [], userId = '' }) {
   const category = categoryOf(report);
   const status = statusOf(report);
   const confirmations = Number(report.confirms) || 0;
+  const isMine = Boolean(userId && report.createdBy && report.createdBy === userId);
   const confirmationText =
     confirmations === 0
       ? 'Todavía nadie lo confirmó.'
@@ -187,7 +188,13 @@ export function detailHTML(report, vote) {
     actionBlock = `
       <div class="solved-box">
         <strong>Este problema figura como solucionado.</strong>
-        <p>Si la barrera volvió a aparecer, podés crear un reporte nuevo.</p>
+        <p>Si la barrera volvió a aparecer, podés crear un reporte nuevo o dejar un comentario.</p>
+      </div>`;
+  } else if (isMine) {
+    actionBlock = `
+      <div class="mine-box">
+        <strong>Este reporte lo hiciste vos.</strong>
+        <p>Las confirmaciones las hacen otras personas que lo ven en el mapa. Si la situación cambió, contalo en los comentarios.</p>
       </div>`;
   } else if (vote) {
     actionBlock = `
@@ -217,7 +224,10 @@ export function detailHTML(report, vote) {
       </div>
     </div>
 
-    <div class="detail-status">${statusBadge(report.status)}</div>
+    <div class="detail-status">
+      ${statusBadge(report.status)}
+      ${isMine ? '<span class="badge badge--soft">Tu reporte</span>' : ''}
+    </div>
     <p class="detail-confirmations">${escapeHTML(confirmationText)}</p>
     ${statusNote}
 
@@ -235,13 +245,50 @@ export function detailHTML(report, vote) {
 
     ${actionBlock}
 
+    ${commentsSectionHTML(comments, userId)}
+
     <p class="disclaimer">
-      Las confirmaciones son aportes de la comunidad y no representan una certificación técnica oficial.
+      Las confirmaciones y los comentarios son aportes de la comunidad y no representan una certificación técnica oficial.
     </p>
 
     <div class="sheet-footer">
       <button type="button" class="btn btn-secondary btn-block" data-close-detail>Cerrar</button>
     </div>`;
+}
+
+function commentsSectionHTML(comments, userId) {
+  const list = Array.isArray(comments) ? comments : [];
+  const countLabel = list.length ? ` <span class="comments__count">(${list.length})</span>` : '';
+  const items = list
+    .map((comment) => {
+      const mine = Boolean(userId && comment.authorId === userId);
+      return `
+        <li class="comment">
+          <p class="comment__meta">
+            <strong>${mine ? 'Vos' : 'Alguien de la comunidad'}</strong> · ${relativeDate(comment.createdAt)}
+          </p>
+          <p class="comment__body">${escapeHTML(comment.body)}</p>
+        </li>`;
+    })
+    .join('');
+
+  return `
+    <section class="comments" aria-labelledby="comments-title">
+      <h3 id="comments-title" tabindex="-1">Comentarios de la comunidad${countLabel}</h3>
+      ${
+        list.length
+          ? `<ul class="comment-list">${items}</ul>`
+          : '<p class="hint">Todavía no hay comentarios. Podés contar si pasaste por el lugar.</p>'
+      }
+      <form id="comment-form" class="comment-form">
+        <label for="comment-body">Agregar un comentario</label>
+        <textarea id="comment-body" name="comment" maxlength="280" rows="2"
+          placeholder="Ej.: Pasé hoy y la rampa sigue bloqueada."></textarea>
+        <p class="hint">Se publica sin tu nombre. No incluyas datos personales.</p>
+        <p id="comment-error" class="field-error" role="alert" hidden></p>
+        <button type="submit" class="btn btn-secondary" id="btn-submit-comment">Publicar comentario</button>
+      </form>
+    </section>`;
 }
 
 function voteLabel(type) {
@@ -360,7 +407,7 @@ export function profileHTML(profile) {
     </form>`;
 }
 
-export function listHTML({ reports, mobility }) {
+export function listHTML({ reports, mobility, comments = {} }) {
   const priority = priorityCategoriesFor(mobility);
 
   if (!reports.length) {
@@ -378,10 +425,11 @@ export function listHTML({ reports, mobility }) {
       const category = categoryOf(report);
       const status = statusOf(report);
       const recommended = priority.includes(category.id);
+      const commentCount = Array.isArray(comments[report.id]) ? comments[report.id].length : 0;
       return `
         <li>
           <button type="button" class="report-item" data-report-id="${report.id}"
-            aria-label="${escapeHTML(category.label)}. ${escapeHTML(status.label)}. ${escapeHTML(relativeDate(report.createdAt))}. Abrir detalles.">
+            aria-label="${escapeHTML(category.label)}. ${escapeHTML(status.label)}. ${escapeHTML(relativeDate(report.createdAt))}.${commentCount ? ` ${commentCount} comentario${commentCount === 1 ? '' : 's'}.` : ''} Abrir detalles.">
             <span class="report-item__icon" aria-hidden="true">${category.icon}</span>
             <span class="report-item__body">
               <span class="report-item__top">
@@ -391,6 +439,7 @@ export function listHTML({ reports, mobility }) {
               <span class="report-item__meta">
                 ${relativeDate(report.createdAt)}
                 ${recommended ? '<span class="badge badge--soft">Para vos</span>' : ''}
+                ${commentCount ? `<span class="badge badge--soft">💬 ${commentCount}</span>` : ''}
               </span>
               ${
                 report.comment

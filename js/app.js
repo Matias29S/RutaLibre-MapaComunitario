@@ -4,15 +4,19 @@ import { CATEGORIES, priorityCategoriesFor } from './data.js';
 import { sharedModeEnabled } from './config.js';
 import {
   castSharedVote,
+  createSharedComment,
   createSharedReport,
+  fetchComments,
   fetchReports,
   fetchUserVotes
 } from './api.js';
 import {
   getUserId,
+  loadComments,
   loadProfile,
   loadReports,
   loadVotes,
+  saveComments,
   saveProfile,
   saveReports,
   saveVotes
@@ -84,6 +88,7 @@ const state = {
   profile: loadProfile(),
   reports: SHARED ? [] : loadReports(),
   votes: SHARED ? {} : loadVotes(),
+  comments: SHARED ? {} : loadComments(),
   userId: getUserId(),
   shared: SHARED,
   sharedOnline: false,
@@ -162,13 +167,15 @@ async function loadSharedReports({ initial = false } = {}) {
   render();
 
   try {
-    const [reports, votes] = await Promise.all([
+    const [reports, votes, comments] = await Promise.all([
       fetchReports(),
-      fetchUserVotes(state.userId).catch(() => ({}))
+      fetchUserVotes(state.userId).catch(() => ({})),
+      fetchComments().catch(() => ({}))
     ]);
 
     state.reports = reports;
     state.votes = votes;
+    state.comments = comments;
     state.sharedOnline = true;
     state.loadingRemote = false;
     updateSyncStatus();
@@ -187,6 +194,7 @@ async function loadSharedReports({ initial = false } = {}) {
     if (initial) {
       state.reports = loadReports();
       state.votes = loadVotes();
+      state.comments = loadComments();
       render();
       showSharedErrorNotice();
     } else {
@@ -214,15 +222,19 @@ async function refreshSharedReports() {
   state.refreshing = true;
   try {
     const wasOnline = state.sharedOnline;
-    const [reports, votes] = await Promise.all([
+    const [reports, votes, comments] = await Promise.all([
       fetchReports(),
       wasOnline
         ? Promise.resolve(state.votes)
-        : fetchUserVotes(state.userId).catch(() => ({}))
+        : fetchUserVotes(state.userId).catch(() => ({})),
+      fetchComments().catch(() => state.comments)
     ]);
-    const changed = reportsSignature(reports) !== reportsSignature(state.reports);
+    const changed =
+      reportsSignature(reports) !== reportsSignature(state.reports) ||
+      commentsSignature(comments) !== commentsSignature(state.comments);
 
     state.reports = reports;
+    state.comments = comments;
     if (!wasOnline) {
       state.votes = votes;
       state.sharedOnline = true;
@@ -248,6 +260,20 @@ function reportsSignature(reports) {
   return reports
     .map((report) => `${report.id}:${report.status}:${report.confirms}:${report.lastActivityAt}`)
     .join('|');
+}
+
+function commentsSignature(comments) {
+  return Object.entries(comments || {})
+    .map(([reportId, list]) => `${reportId}:${list.length}:${list[list.length - 1]?.id || ''}`)
+    .join('|');
+}
+
+function commentsFor(reportId) {
+  return Array.isArray(state.comments[reportId]) ? state.comments[reportId] : [];
+}
+
+function isMyReport(report) {
+  return Boolean(report?.createdBy && report.createdBy === state.userId);
 }
 
 function handleBrowserOnline() {
@@ -949,7 +975,7 @@ function openListSheet() {
   const visible = getVisibleReports();
   sheet.open({
     title: 'Reportes en el mapa',
-    content: listHTML({ reports: visible, mobility: state.profile?.mobility }),
+    content: listHTML({ reports: visible, mobility: state.profile?.mobility, comments: state.comments }),
     className: 'sheet--list'
   });
   bindListSheet();
@@ -1194,6 +1220,7 @@ async function submitReport(event) {
     photo: state.draft.photo,
     createdAt: now,
     lastActivityAt: now,
+    createdBy: state.userId,
     source: 'user'
   };
 
@@ -1256,6 +1283,15 @@ function hideFormError() {
 
 /* ---------- Detalle y verificación ---------- */
 
+function detailContent(report) {
+  return detailHTML({
+    report,
+    vote: state.votes[report.id],
+    comments: commentsFor(report.id),
+    userId: state.userId
+  });
+}
+
 function openDetail(reportId) {
   const report = state.reports.find((item) => item.id === reportId);
   if (!report) return;
@@ -1263,12 +1299,18 @@ function openDetail(reportId) {
   state.selectedId = report.id;
   sheet.open({
     title: 'Detalle del reporte',
-    content: detailHTML(report, state.votes[report.id]),
+    content: detailContent(report),
     className: 'sheet--detail',
     onClose: () => {
       state.selectedId = null;
     }
   });
+  bindDetail(report);
+}
+
+function refreshDetail(report) {
+  if (!report || !sheet.isOpen) return;
+  sheet.update({ content: detailContent(report) });
   bindDetail(report);
 }
 
@@ -1279,12 +1321,94 @@ function bindDetail(report) {
     button.addEventListener('click', () => handleVote(report.id, button.dataset.vote));
   });
 
+  body
+    .querySelector('#comment-form')
+    ?.addEventListener('submit', (event) => submitComment(event, report.id));
+
   body.querySelector('[data-close-detail]')?.addEventListener('click', () => sheet.close());
+}
+
+async function submitComment(event, reportId) {
+  event.preventDefault();
+
+  const textarea = document.getElementById('comment-body');
+  const button = document.getElementById('btn-submit-comment');
+  const body = textarea?.value.trim() || '';
+  const report = state.reports.find((item) => item.id === reportId);
+  if (!report) return;
+
+  if (!body) {
+    showCommentError('Escribí un comentario antes de publicarlo.');
+    textarea?.focus();
+    return;
+  }
+
+  if (state.shared) {
+    setButtonBusy(button, true, 'Publicando…');
+    try {
+      const saved = await createSharedComment({
+        id: uid('com'),
+        reportId,
+        authorId: state.userId,
+        body
+      });
+      state.comments = { ...state.comments, [reportId]: [...commentsFor(reportId), saved] };
+      state.sharedOnline = true;
+      updateSyncStatus();
+      finishComment(report);
+    } catch (error) {
+      setButtonBusy(button, false);
+      showCommentError(
+        error?.message || 'No pudimos publicar tu comentario. Revisá tu conexión a internet.'
+      );
+    }
+    return;
+  }
+
+  const saved = {
+    id: uid('com'),
+    reportId,
+    authorId: state.userId,
+    body,
+    createdAt: new Date().toISOString()
+  };
+  const nextComments = { ...state.comments, [reportId]: [...commentsFor(reportId), saved] };
+  const result = saveComments(nextComments);
+  if (!result.ok) {
+    showCommentError(result.error || 'No pudimos guardar tu comentario.');
+    return;
+  }
+
+  state.comments = nextComments;
+  finishComment(report);
+}
+
+function finishComment(report) {
+  refreshDetail(report);
+  if (sheet.isOpen) document.getElementById('comments-title')?.focus();
+  showToast('Comentario publicado. Gracias por ayudar.');
+  announce('Comentario publicado.');
+}
+
+function showCommentError(message) {
+  const error = document.getElementById('comment-error');
+  if (!error) return;
+  error.textContent = message;
+  error.hidden = false;
+  announce(message);
 }
 
 function handleVote(reportId, type) {
   const report = state.reports.find((item) => item.id === reportId);
   if (!report) return;
+
+  if (isMyReport(report)) {
+    showToast(
+      'Este reporte lo creaste vos. Las confirmaciones las hacen otras personas de la comunidad.',
+      'info'
+    );
+    return;
+  }
 
   if (state.votes[reportId]) {
     showToast('Ya colaboraste con este reporte. Gracias.');
@@ -1336,10 +1460,7 @@ function handleVote(reportId, type) {
   state.votes = nextVotes;
   state.reports = nextReports;
 
-  sheet.update({
-    content: detailHTML(updated, state.votes[reportId])
-  });
-  bindDetail(updated);
+  refreshDetail(updated);
   sheet.focus();
   render();
   showToast(message);
@@ -1364,10 +1485,7 @@ async function sendSharedVote(reportId, type, previousReport) {
 
     const message = sharedVoteMessage(saved, previousReport, type);
     updateSyncStatus();
-    sheet.update({
-      content: detailHTML(saved, nextVotes[reportId])
-    });
-    bindDetail(saved);
+    refreshDetail(saved);
     sheet.focus();
     render();
     showToast(message);

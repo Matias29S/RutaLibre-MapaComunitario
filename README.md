@@ -16,6 +16,8 @@ La aplicación está pensada para personas mayores y personas con discapacidad m
 - Ubicación actual del dispositivo o selección sobre el mapa (incluye opción “usar el centro”).
 - Detalle de cada reporte con fecha, comentario, foto y confirmaciones.
 - Verificación comunitaria: sigue igual, está solucionado o la información cambió.
+- La persona que creó un reporte no puede confirmarlo por su cuenta: eso lo hacen otras personas que lo ven en el mapa.
+- Comentarios abiertos de la comunidad en cada reporte, sin mostrar nombres.
 - Reportes compartidos entre dispositivos mediante Supabase, con modo demo local de respaldo.
 - Vista en lista como alternativa accesible al mapa.
 - Preferencia de texto más grande y perfil editable.
@@ -61,7 +63,7 @@ El repositorio incluye el flujo de trabajo `.github/workflows/pages.yml`.
 Sin esta configuración la app funciona en **modo demo local**: cada navegador ve sus propios reportes de ejemplo. Para que todas las personas vean los reportes de las demás:
 
 1. Crear un proyecto gratuito en [supabase.com](https://supabase.com).
-2. En el proyecto, abrir **SQL Editor**, pegar todo el contenido de [`supabase/setup.sql`](supabase/setup.sql) y ejecutarlo una sola vez. Eso crea las tablas, las reglas de seguridad, la función para votar y 14 reportes de ejemplo.
+2. En el proyecto, abrir **SQL Editor**, pegar todo el contenido de [`supabase/setup.sql`](supabase/setup.sql) y ejecutarlo. Eso crea las tablas, las reglas de seguridad, la función para votar, la tabla de comentarios y 14 reportes de ejemplo. Se puede ejecutar de nuevo sin borrar datos: actualiza la estructura y las reglas, y no duplica los ejemplos.
 3. Copiar la URL del proyecto:
    - En Supabase, ir a **Integrations → Data API**.
    - Copiar la **API URL** (empieza con `https://` y termina en `.supabase.co`).
@@ -94,8 +96,10 @@ Esta versión es una demostración funcional sin cuentas de usuario:
 - Las fotos se comprimen antes de enviarse y se guardan como texto dentro de la base de datos, para no necesitar otro servicio. Por eso el tamaño máximo es acotado.
 - La ubicación se usa para centrar el mapa y para el reporte que la persona decide publicar. No se envía en segundo plano.
 - No se piden diagnósticos ni información médica. La edad y la condición de movilidad solo ordenan los reportes y ajustan la interfaz.
-- Sin cuentas, la identificación para votar es un valor aleatorio guardado en el navegador. Si alguien borra los datos del navegador puede volver a votar; es una limitación aceptada para esta demo.
-- Las reglas de Supabase permiten crear reportes nuevos, pero no modificarlos ni borrarlos desde el cliente. Cambiar el estado o sumar confirmaciones solo se puede hacer mediante la función `cast_vote`.
+- Cada dispositivo tiene un identificador aleatorio que no se muestra en ninguna pantalla. Se guarda junto al reporte para que quien lo creó no pueda confirmarlo, y junto a cada comentario para marcar “Vos” cuando corresponde.
+- Los comentarios son públicos, no se pueden editar ni borrar desde la app y se muestran sin nombre: solo “Alguien de la comunidad” o “Vos”.
+- Sin cuentas, la identificación es un valor guardado en el navegador. Es una regla de convivencia, no una barrera de seguridad estricta: alguien con conocimientos técnicos podría falsearla. Si alguien borra los datos del navegador puede volver a votar; es una limitación aceptada para esta demo.
+- Las reglas de Supabase permiten crear reportes nuevos, pero no modificarlos ni borrarlos desde el cliente. Cambiar el estado o sumar confirmaciones solo se puede hacer mediante la función `cast_vote`, que rechaza la respuesta de la persona autora del reporte.
 - Al ser un sitio público sin moderación, no debe usarse con información sensible ni como certificación oficial de accesibilidad.
 
 Para volver al estado inicial durante el desarrollo, ejecutar en la consola del navegador:

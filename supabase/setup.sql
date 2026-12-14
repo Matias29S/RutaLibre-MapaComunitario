@@ -3,10 +3,11 @@
 -- Cómo usarlo:
 --   1. Crear un proyecto en https://supabase.com
 --   2. Abrir "SQL Editor" y pegar todo este archivo.
---   3. Ejecutarlo una sola vez.
+--   3. Ejecutarlo. Se puede ejecutar de nuevo sin borrar nada: actualiza
+--      la estructura y las reglas de seguridad, y no duplica los ejemplos.
 --
--- Después copiar la "Project URL" y la clave pública "anon" en js/config.js.
--- NUNCA pongas la clave "service_role" en el navegador.
+-- Después copiar la URL del proyecto y la clave pública en js/config.js.
+-- NUNCA pongas la clave "secret" ni "service_role" en el navegador.
 
 -- ---------- Tablas ----------
 
@@ -44,6 +45,19 @@ create table if not exists public.reports (
 
 create index if not exists reports_created_at_idx on public.reports (created_at desc);
 
+-- Identificador anónimo de quien creó el reporte. No se muestra en la
+-- interfaz: sirve para que la persona que reporta un problema no pueda
+-- confirmarlo o darlo por solucionado. Los reportes de ejemplo quedan con ''.
+alter table public.reports
+  add column if not exists created_by text not null default '';
+
+alter table public.reports
+  drop constraint if exists reports_created_by_format;
+
+alter table public.reports
+  add constraint reports_created_by_format
+  check (created_by = '' or created_by ~ '^[A-Za-z0-9_-]{4,80}$');
+
 create table if not exists public.votes (
   report_id text not null references public.reports (id) on delete cascade,
   user_id text not null check (char_length(user_id) between 4 and 80),
@@ -54,10 +68,22 @@ create table if not exists public.votes (
 
 create index if not exists votes_user_id_idx on public.votes (user_id);
 
+-- Comentarios abiertos de la comunidad sobre cada reporte.
+create table if not exists public.comments (
+  id text primary key check (char_length(id) between 1 and 100),
+  report_id text not null references public.reports (id) on delete cascade,
+  author_id text not null check (author_id ~ '^[A-Za-z0-9_-]{4,80}$'),
+  body text not null check (char_length(body) between 1 and 280),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists comments_report_idx on public.comments (report_id, created_at);
+
 -- ---------- Seguridad por fila (RLS) ----------
 
 alter table public.reports enable row level security;
 alter table public.votes enable row level security;
+alter table public.comments enable row level security;
 
 drop policy if exists "reports_select_public" on public.reports;
 create policy "reports_select_public"
@@ -79,14 +105,32 @@ create policy "votes_select_public"
   for select
   using (true);
 
+-- Cualquier persona puede comentar un reporte. Los comentarios no se pueden
+-- editar ni borrar desde el cliente.
+drop policy if exists "comments_select_public" on public.comments;
+create policy "comments_select_public"
+  on public.comments
+  for select
+  using (true);
+
+drop policy if exists "comments_insert_public" on public.comments;
+create policy "comments_insert_public"
+  on public.comments
+  for insert
+  with check (true);
+
 grant usage on schema public to anon, authenticated;
 grant select, insert on public.reports to anon, authenticated;
 grant select on public.votes to anon, authenticated;
+grant select, insert on public.comments to anon, authenticated;
 
 revoke update, delete on public.reports from anon, authenticated;
 revoke insert, update, delete on public.votes from anon, authenticated;
+revoke update, delete on public.comments from anon, authenticated;
 
--- ---------- Votar y confirmar (una sola vez por persona y reporte) ----------
+-- ---------- Confirmar, dar por solucionado o marcar cambios ----------
+-- Una sola respuesta por persona y reporte. La persona que creó el reporte
+-- no puede responder sobre su propio reporte: eso lo hace la comunidad.
 
 create or replace function public.cast_vote(
   p_report_id text,
@@ -110,8 +154,14 @@ begin
     raise exception 'Identificador de usuario inválido.';
   end if;
 
-  if not exists (select 1 from public.reports where id = p_report_id) then
+  select * into v_report from public.reports where id = p_report_id;
+
+  if v_report.id is null then
     raise exception 'El reporte ya no existe.';
+  end if;
+
+  if v_report.created_by <> '' and v_report.created_by = p_user_id then
+    raise exception 'Este reporte lo creaste vos. Las confirmaciones las hacen otras personas de la comunidad.';
   end if;
 
   insert into public.votes (report_id, user_id, type, created_at)
