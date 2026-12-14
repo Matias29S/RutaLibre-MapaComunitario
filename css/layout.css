@@ -32,6 +32,8 @@
   width: 44px;
   height: 44px;
   flex: none;
+  border-radius: 25%;
+  object-fit: cover;
 }
 
 .brand__text {
@@ -715,6 +717,7 @@
   margin-bottom: 20px;
   border-radius: 18px;
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.18);
+  object-fit: cover;
 }
 
 .eyebrow {

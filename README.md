@@ -142,7 +142,13 @@ supabase/
   setup.sql         Tablas, reglas de seguridad, votos y datos de ejemplo
 vendor/
   leaflet/          Leaflet 1.9.4 (CSS, JS, imágenes y licencia)
-assets/logo.svg
+assets/
+  logo.png          Logo de la aplicación (256 px)
+  icon-192.png      Icono para la app instalada
+  icon-512.png      Icono grande para la app instalada
+  apple-touch-icon.png
+  favicon-32.png
+  favicon-48.png
 manifest.webmanifest
 ```
 
