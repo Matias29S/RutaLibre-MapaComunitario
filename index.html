@@ -52,14 +52,35 @@
         <div class="segmented" role="group" aria-label="Qué reportes mostrar">
           <button type="button" class="segmented__btn" id="quick-priority" aria-pressed="true">Para mí</button>
           <button type="button" class="segmented__btn" id="quick-all" aria-pressed="false">Todos</button>
+          <button type="button" class="segmented__btn" id="quick-mine" aria-pressed="false">Mis reportes</button>
         </div>
-        <button type="button" class="map-btn" id="btn-filters" aria-label="Abrir filtros del mapa">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <path d="M4 7h16M7 12h10M10 17h4"></path>
-          </svg>
-          <span>Filtros</span>
-          <span class="filter-dot" id="filters-dot" hidden></span>
-        </button>
+        <div class="map-topbar__actions">
+          <button type="button" class="map-btn" id="btn-search-place" aria-label="Buscar un lugar en el mapa" aria-expanded="false" aria-controls="search-panel">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.5"></circle>
+              <path d="m16.5 16.5 3.5 3.5"></path>
+            </svg>
+            <span>Buscar</span>
+          </button>
+          <button type="button" class="map-btn" id="btn-filters" aria-label="Abrir filtros del mapa">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16M7 12h10M10 17h4"></path>
+            </svg>
+            <span>Filtros</span>
+            <span class="filter-dot" id="filters-dot" hidden></span>
+          </button>
+        </div>
+      </div>
+
+      <div id="search-panel" class="search-panel" hidden>
+        <form id="search-form" class="search-form" role="search">
+          <label class="sr-only" for="search-input">Buscar calle o lugar</label>
+          <input id="search-input" class="search-input" type="search" name="q" placeholder="Ej.: Av. Corrientes 1200, CABA" autocomplete="off">
+          <button type="submit" class="btn btn-primary btn-sm" id="btn-search-submit">Buscar</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-search-close">Cerrar</button>
+        </form>
+        <p id="search-status" class="search-status" role="status" aria-live="polite"></p>
+        <ul id="search-results" class="search-results" aria-label="Resultados de búsqueda"></ul>
       </div>
 
       <div id="map-notice" class="map-notice" role="status" hidden>
@@ -132,7 +153,7 @@
 
           <fieldset class="fieldset">
             <legend>¿Qué edad tenés?</legend>
-            <p class="hint">Si tenés 60 años o más, activamos un texto más grande automáticamente.</p>
+            <p class="hint">Es opcional. Nos sirve para ordenar los reportes que pueden importarte más.</p>
             <div class="choice-grid" id="onboarding-age-options"></div>
           </fieldset>
 

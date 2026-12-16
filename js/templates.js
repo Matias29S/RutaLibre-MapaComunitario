@@ -164,7 +164,7 @@ export function photoFieldHTML(photo) {
     <input type="file" id="report-photo" accept="image/*" hidden>`;
 }
 
-export function detailHTML({ report, vote = null, comments = [], userId = '' }) {
+export function detailHTML({ report, vote = null, comments = [], userId = '', commentFlags = {}, reportFlagged = false }) {
   const category = categoryOf(report);
   const status = statusOf(report);
   const confirmations = Number(report.confirms) || 0;
@@ -215,6 +215,30 @@ export function detailHTML({ report, vote = null, comments = [], userId = '' }) 
       </div>`;
   }
 
+  const reportFlagBlock = isMine
+    ? ''
+    : `
+      <div class="report-actions">
+        <button type="button" class="flag-btn" id="btn-flag-report" ${reportFlagged ? 'disabled' : ''}>
+          ${reportFlagged ? 'Ya avisaste sobre este reporte' : 'Avisar que este reporte es incorrecto o spam'}
+        </button>
+      </div>
+      <div id="report-flag-box" class="flag-box" hidden>
+        <h4>¿Qué pasa con este reporte?</h4>
+        <div class="flag-options">
+          <label class="flag-option"><input type="radio" name="report-flag-reason" value="incorrecto"> La información no es correcta</label>
+          <label class="flag-option"><input type="radio" name="report-flag-reason" value="spam"> Es spam o publicidad</label>
+          <label class="flag-option"><input type="radio" name="report-flag-reason" value="duplicado"> Está duplicado o no corresponde</label>
+          <label class="flag-option"><input type="radio" name="report-flag-reason" value="otro"> Otro motivo</label>
+        </div>
+        <p class="hint">Si más de 3 personas lo avisan, el reporte se oculta del mapa.</p>
+        <p id="report-flag-error" class="field-error" role="alert" hidden></p>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-submit-report-flag">Enviar aviso</button>
+          <button type="button" class="btn btn-link btn-sm" id="btn-cancel-report-flag">Cancelar</button>
+        </div>
+      </div>`;
+
   return `
     <div class="detail-head">
       <div class="detail-icon" aria-hidden="true">${category.icon}</div>
@@ -244,8 +268,9 @@ export function detailHTML({ report, vote = null, comments = [], userId = '' }) 
     }
 
     ${actionBlock}
+    ${reportFlagBlock}
 
-    ${commentsSectionHTML(comments, userId)}
+    ${commentsSectionHTML(comments, userId, commentFlags)}
 
     <p class="disclaimer">
       Las confirmaciones y los comentarios son aportes de la comunidad y no representan una certificación técnica oficial.
@@ -256,18 +281,27 @@ export function detailHTML({ report, vote = null, comments = [], userId = '' }) 
     </div>`;
 }
 
-function commentsSectionHTML(comments, userId) {
+function commentsSectionHTML(comments, userId, commentFlags = {}) {
   const list = Array.isArray(comments) ? comments : [];
   const countLabel = list.length ? ` <span class="comments__count">(${list.length})</span>` : '';
   const items = list
     .map((comment) => {
       const mine = Boolean(userId && comment.authorId === userId);
+      const flagged = Boolean(commentFlags[comment.id]);
+      const reportControl = mine
+        ? ''
+        : `<div class="comment__footer">
+            <button type="button" class="comment__flag" data-flag-comment="${escapeHTML(comment.id)}" ${flagged ? 'disabled' : ''}>
+              ${flagged ? 'Ya avisaste' : 'Reportar comentario'}
+            </button>
+          </div>`;
       return `
-        <li class="comment">
+        <li class="comment${flagged ? ' comment--flagged' : ''}">
           <p class="comment__meta">
             <strong>${mine ? 'Vos' : 'Alguien de la comunidad'}</strong> · ${relativeDate(comment.createdAt)}
           </p>
           <p class="comment__body">${escapeHTML(comment.body)}</p>
+          ${reportControl}
         </li>`;
     })
     .join('');
@@ -284,7 +318,7 @@ function commentsSectionHTML(comments, userId) {
         <label for="comment-body">Agregar un comentario</label>
         <textarea id="comment-body" name="comment" maxlength="280" rows="2"
           placeholder="Ej.: Pasé hoy y la rampa sigue bloqueada."></textarea>
-        <p class="hint">Se publica sin tu nombre. No incluyas datos personales.</p>
+        <p class="hint">Se publica sin tu nombre. No incluyas datos personales. Los comentarios con más de 3 avisos se ocultan.</p>
         <p id="comment-error" class="field-error" role="alert" hidden></p>
         <button type="submit" class="btn btn-secondary" id="btn-submit-comment">Publicar comentario</button>
       </form>

@@ -207,6 +207,17 @@
   pointer-events: auto;
 }
 
+.map-topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.map-topbar__actions > * {
+  pointer-events: auto;
+}
+
 .segmented {
   display: flex;
   gap: 3px;
@@ -218,8 +229,8 @@
 }
 
 .segmented__btn {
-  min-height: 42px;
-  padding: 0 16px;
+  min-height: 44px;
+  padding: 0 14px;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -465,6 +476,7 @@
 }
 
 .round-btn {
+  position: relative;
   display: grid;
   width: 50px;
   height: 50px;
@@ -480,6 +492,24 @@
 .round-btn:hover {
   border-color: var(--primary);
   color: var(--primary);
+}
+
+.round-btn.is-live {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+  box-shadow: 0 0 0 5px rgba(27, 122, 82, 0.2), var(--shadow);
+}
+
+.round-btn.is-live::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -34px 0 0 34px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #fff;
 }
 
 .round-btn svg {
@@ -599,6 +629,19 @@
   height: 48px;
   border-width: 4px;
   box-shadow: 0 0 0 5px rgba(11, 107, 91, 0.22), 0 4px 14px rgba(16, 42, 38, 0.4);
+}
+
+.map-pin--search {
+  --pin-color: var(--blue);
+  width: 48px;
+  height: 48px;
+  border-width: 4px;
+  box-shadow: 0 0 0 5px rgba(29, 111, 242, 0.2), 0 4px 14px rgba(16, 42, 38, 0.4);
+}
+
+.map-pin--search .map-pin__icon {
+  color: #fff;
+  font-size: 26px;
 }
 
 .map-pin--faded {

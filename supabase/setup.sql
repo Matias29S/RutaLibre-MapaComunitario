@@ -79,17 +79,48 @@ create table if not exists public.comments (
 
 create index if not exists comments_report_idx on public.comments (report_id, created_at);
 
+alter table public.comments
+  add column if not exists hidden boolean not null default false;
+
+alter table public.reports
+  add column if not exists hidden boolean not null default false;
+
+create index if not exists reports_visible_idx on public.reports (hidden, created_at desc);
+create index if not exists comments_visible_idx on public.comments (report_id, hidden, created_at);
+
+-- Reportes de comentarios/reportes hechos por la comunidad (moderación).
+create table if not exists public.comment_flags (
+  comment_id text not null references public.comments (id) on delete cascade,
+  user_id text not null check (user_id ~ '^[A-Za-z0-9_-]{4,80}$'),
+  reason text not null check (reason in ('spam', 'ofensivo', 'falso', 'otro')),
+  created_at timestamptz not null default now(),
+  primary key (comment_id, user_id)
+);
+
+create table if not exists public.report_flags (
+  report_id text not null references public.reports (id) on delete cascade,
+  user_id text not null check (user_id ~ '^[A-Za-z0-9_-]{4,80}$'),
+  reason text not null check (reason in ('spam', 'incorrecto', 'duplicado', 'otro')),
+  created_at timestamptz not null default now(),
+  primary key (report_id, user_id)
+);
+
+create index if not exists comment_flags_comment_idx on public.comment_flags (comment_id);
+create index if not exists report_flags_report_idx on public.report_flags (report_id);
+
 -- ---------- Seguridad por fila (RLS) ----------
 
 alter table public.reports enable row level security;
 alter table public.votes enable row level security;
 alter table public.comments enable row level security;
+alter table public.comment_flags enable row level security;
+alter table public.report_flags enable row level security;
 
 drop policy if exists "reports_select_public" on public.reports;
 create policy "reports_select_public"
   on public.reports
   for select
-  using (true);
+  using (hidden = false);
 
 -- Cualquier persona puede crear un reporte nuevo, pero no puede crearlo ya
 -- "confirmado" ni modificar reportes existentes desde el cliente.
@@ -111,7 +142,7 @@ drop policy if exists "comments_select_public" on public.comments;
 create policy "comments_select_public"
   on public.comments
   for select
-  using (true);
+  using (hidden = false);
 
 drop policy if exists "comments_insert_public" on public.comments;
 create policy "comments_insert_public"
@@ -119,14 +150,30 @@ create policy "comments_insert_public"
   for insert
   with check (true);
 
+drop policy if exists "comment_flags_select_public" on public.comment_flags;
+create policy "comment_flags_select_public"
+  on public.comment_flags
+  for select
+  using (true);
+
+drop policy if exists "report_flags_select_public" on public.report_flags;
+create policy "report_flags_select_public"
+  on public.report_flags
+  for select
+  using (true);
+
 grant usage on schema public to anon, authenticated;
 grant select, insert on public.reports to anon, authenticated;
 grant select on public.votes to anon, authenticated;
 grant select, insert on public.comments to anon, authenticated;
+grant select on public.comment_flags to anon, authenticated;
+grant select on public.report_flags to anon, authenticated;
 
 revoke update, delete on public.reports from anon, authenticated;
 revoke insert, update, delete on public.votes from anon, authenticated;
 revoke update, delete on public.comments from anon, authenticated;
+revoke insert, update, delete on public.comment_flags from anon, authenticated;
+revoke insert, update, delete on public.report_flags from anon, authenticated;
 
 -- ---------- Confirmar, dar por solucionado o marcar cambios ----------
 -- Una sola respuesta por persona y reporte. La persona que creó el reporte
@@ -201,6 +248,179 @@ $$;
 
 revoke all on function public.cast_vote(text, text, text) from public;
 grant execute on function public.cast_vote(text, text, text) to anon, authenticated;
+
+-- ---------- Moderación comunitaria (reportar comentarios/reportes) ----------
+
+create or replace function public.flag_comment(
+  p_comment_id text,
+  p_user_id text,
+  p_reason text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_comment public.comments;
+  v_flags integer;
+begin
+  if p_user_id is null or p_user_id !~ '^[A-Za-z0-9_-]{4,80}$' then
+    raise exception 'Identificador de usuario inválido.';
+  end if;
+
+  if p_reason not in ('spam', 'ofensivo', 'falso', 'otro') then
+    raise exception 'Motivo inválido.';
+  end if;
+
+  select * into v_comment from public.comments where id = p_comment_id and hidden = false;
+  if v_comment.id is null then
+    return jsonb_build_object('ok', true, 'hidden', true, 'flags', 0, 'alreadyGone', true);
+  end if;
+
+  if v_comment.author_id = p_user_id then
+    raise exception 'No podés reportar tu propio comentario.';
+  end if;
+
+  insert into public.comment_flags (comment_id, user_id, reason, created_at)
+  values (p_comment_id, p_user_id, p_reason, now())
+  on conflict (comment_id, user_id) do nothing;
+
+  select count(*) into v_flags from public.comment_flags where comment_id = p_comment_id;
+
+  if v_flags > 3 then
+    delete from public.comments where id = p_comment_id;
+    return jsonb_build_object('ok', true, 'hidden', true, 'flags', v_flags, 'removed', true);
+  end if;
+
+  return jsonb_build_object('ok', true, 'hidden', false, 'flags', v_flags, 'removed', false);
+end;
+$$;
+
+create or replace function public.flag_report(
+  p_report_id text,
+  p_user_id text,
+  p_reason text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_report public.reports;
+  v_flags integer;
+begin
+  if p_user_id is null or p_user_id !~ '^[A-Za-z0-9_-]{4,80}$' then
+    raise exception 'Identificador de usuario inválido.';
+  end if;
+
+  if p_reason not in ('spam', 'incorrecto', 'duplicado', 'otro') then
+    raise exception 'Motivo inválido.';
+  end if;
+
+  select * into v_report from public.reports where id = p_report_id and hidden = false;
+  if v_report.id is null then
+    return jsonb_build_object('ok', true, 'hidden', true, 'flags', 0, 'alreadyGone', true);
+  end if;
+
+  if v_report.created_by <> '' and v_report.created_by = p_user_id then
+    raise exception 'No podés reportar tu propio reporte.';
+  end if;
+
+  insert into public.report_flags (report_id, user_id, reason, created_at)
+  values (p_report_id, p_user_id, p_reason, now())
+  on conflict (report_id, user_id) do nothing;
+
+  select count(*) into v_flags from public.report_flags where report_id = p_report_id;
+
+  if v_flags > 3 then
+    update public.reports
+    set hidden = true, last_activity_at = now()
+    where id = p_report_id;
+    return jsonb_build_object('ok', true, 'hidden', true, 'flags', v_flags);
+  end if;
+
+  return jsonb_build_object('ok', true, 'hidden', false, 'flags', v_flags);
+end;
+$$;
+
+revoke all on function public.flag_comment(text, text, text) from public;
+grant execute on function public.flag_comment(text, text, text) to anon, authenticated;
+revoke all on function public.flag_report(text, text, text) from public;
+grant execute on function public.flag_report(text, text, text) to anon, authenticated;
+
+-- ---------- Límites anti-spam ----------
+
+create or replace function public.enforce_report_rate_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  recent_count integer;
+  last_at timestamptz;
+begin
+  if new.source = 'demo' or coalesce(new.created_by, '') = '' then
+    return new;
+  end if;
+
+  select count(*), max(created_at)
+    into recent_count, last_at
+  from public.reports
+  where created_by = new.created_by
+    and created_at > now() - interval '24 hours';
+
+  if recent_count >= 8 then
+    raise exception 'Alcanzaste el límite de reportes por hoy. Probá más tarde.';
+  end if;
+
+  if last_at is not null and last_at > now() - interval '90 seconds' then
+    raise exception 'Esperá un momento antes de publicar otro reporte.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists reports_rate_limit on public.reports;
+create trigger reports_rate_limit
+before insert on public.reports
+for each row execute function public.enforce_report_rate_limit();
+
+create or replace function public.enforce_comment_rate_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  recent_count integer;
+  last_at timestamptz;
+begin
+  select count(*), max(created_at)
+    into recent_count, last_at
+  from public.comments
+  where author_id = new.author_id
+    and created_at > now() - interval '24 hours';
+
+  if recent_count >= 20 then
+    raise exception 'Alcanzaste el límite de comentarios por hoy. Probá más tarde.';
+  end if;
+
+  if last_at is not null and last_at > now() - interval '20 seconds' then
+    raise exception 'Esperá unos segundos antes de publicar otro comentario.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists comments_rate_limit on public.comments;
+create trigger comments_rate_limit
+before insert on public.comments
+for each row execute function public.enforce_comment_rate_limit();
 
 -- ---------- Reportes de ejemplo (opcional) ----------
 -- Se insertan una sola vez. Las fechas son relativas al momento de ejecutar

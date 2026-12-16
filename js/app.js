@@ -8,15 +8,19 @@ import {
   createSharedReport,
   fetchComments,
   fetchReports,
-  fetchUserVotes
+  fetchUserVotes,
+  flagSharedComment,
+  flagSharedReport
 } from './api.js';
 import {
   getUserId,
   loadComments,
+  loadFlags,
   loadProfile,
   loadReports,
   loadVotes,
   saveComments,
+  saveFlags,
   saveProfile,
   saveReports,
   saveVotes
@@ -60,8 +64,16 @@ const els = {
   profileButton: document.getElementById('btn-profile'),
   filtersButton: document.getElementById('btn-filters'),
   filtersDot: document.getElementById('filters-dot'),
+  searchButton: document.getElementById('btn-search-place'),
+  searchPanel: document.getElementById('search-panel'),
+  searchForm: document.getElementById('search-form'),
+  searchInput: document.getElementById('search-input'),
+  searchClose: document.getElementById('btn-search-close'),
+  searchStatus: document.getElementById('search-status'),
+  searchResults: document.getElementById('search-results'),
   quickPriority: document.getElementById('quick-priority'),
   quickAll: document.getElementById('quick-all'),
+  quickMine: document.getElementById('quick-mine'),
   listButton: document.getElementById('btn-list'),
   visibleCount: document.getElementById('visible-count'),
   fab: document.getElementById('btn-report'),
@@ -89,15 +101,33 @@ const state = {
   reports: SHARED ? [] : loadReports(),
   votes: SHARED ? {} : loadVotes(),
   comments: SHARED ? {} : loadComments(),
+  commentFlags: SHARED ? {} : loadFlags('comment'),
+  reportFlags: SHARED ? {} : loadFlags('report'),
   userId: getUserId(),
   shared: SHARED,
   sharedOnline: false,
   loadingRemote: SHARED,
   refreshing: false,
+  search: {
+    open: false,
+    query: '',
+    results: [],
+    loading: false,
+    error: '',
+    controller: null,
+    timer: null,
+    lastRequestAt: 0
+  },
+  lastCommentAt: 0,
+  lastReportAt: 0,
+  locationWatchId: null,
+  locationWatchActive: false,
+  followLocation: false,
   filters: {
     categories: new Set(ALL_CATEGORY_IDS),
     status: 'todos',
-    mode: 'all'
+    mode: 'all',
+    mine: false
   },
   draft: null,
   picking: false,
@@ -264,12 +294,25 @@ function reportsSignature(reports) {
 
 function commentsSignature(comments) {
   return Object.entries(comments || {})
-    .map(([reportId, list]) => `${reportId}:${list.length}:${list[list.length - 1]?.id || ''}`)
+    .map(([reportId, list]) => {
+      const visible = (Array.isArray(list) ? list : []).filter((comment) => !comment.hidden);
+      return `${reportId}:${visible.length}:${visible[visible.length - 1]?.id || ''}`;
+    })
     .join('|');
 }
 
 function commentsFor(reportId) {
-  return Array.isArray(state.comments[reportId]) ? state.comments[reportId] : [];
+  const list = Array.isArray(state.comments[reportId]) ? state.comments[reportId] : [];
+  return list.filter((comment) => !comment.hidden);
+}
+
+function visibleCommentsByReport() {
+  const grouped = {};
+  Object.keys(state.comments || {}).forEach((reportId) => {
+    const visible = commentsFor(reportId);
+    if (visible.length) grouped[reportId] = visible;
+  });
+  return grouped;
 }
 
 function isMyReport(report) {
@@ -317,6 +360,7 @@ function init() {
   renderOnboardingOptions();
   setupOnboarding();
   setupStaticEvents();
+  updateLocationButton();
   setupMap();
   setInitialFilters(state.profile);
   render();
@@ -346,16 +390,232 @@ function setupStaticEvents() {
   els.listButton.addEventListener('click', openListSheet);
   els.fab.addEventListener('click', () => openReportSheet());
 
+  els.searchButton?.addEventListener('click', toggleSearchPanel);
+  els.searchClose?.addEventListener('click', () => setSearchPanel(false));
+  els.searchForm?.addEventListener('submit', handleSearchSubmit);
+  els.searchInput?.addEventListener('input', handleSearchInput);
+  document.addEventListener('keydown', (event) => {
+    const inSearch =
+      els.searchPanel?.contains(event.target) || els.searchButton?.contains(event.target);
+    if (event.key === 'Escape' && state.search.open && inSearch) setSearchPanel(false);
+  });
+
   els.quickPriority.addEventListener('click', () => {
     applyQuickCategories('priority');
   });
   els.quickAll.addEventListener('click', () => {
     applyQuickCategories('all');
   });
+  els.quickMine?.addEventListener('click', () => {
+    applyQuickCategories('mine');
+  });
 
   els.zoomIn.addEventListener('click', () => mapController?.zoomIn());
   els.zoomOut.addEventListener('click', () => mapController?.zoomOut());
   els.locate.addEventListener('click', locateUser);
+}
+
+/* ---------- Búsqueda de lugares ---------- */
+
+function toggleSearchPanel() {
+  setSearchPanel(!state.search.open);
+}
+
+function setSearchPanel(open) {
+  if (!els.searchPanel) return;
+
+  state.search.open = Boolean(open);
+  els.searchPanel.hidden = !state.search.open;
+  els.searchButton?.setAttribute('aria-expanded', String(state.search.open));
+
+  if (state.search.open) {
+    els.searchInput?.focus();
+    return;
+  }
+
+  clearSearchDebounce();
+  state.search.controller?.abort();
+  state.search = {
+    ...state.search,
+    results: [],
+    loading: false,
+    controller: null,
+    error: ''
+  };
+  renderSearchResults();
+  setSearchStatus('');
+}
+
+function clearSearchDebounce() {
+  if (state.search.timer !== null) {
+    window.clearTimeout(state.search.timer);
+    state.search.timer = null;
+  }
+}
+
+function setSearchStatus(message) {
+  if (els.searchStatus) els.searchStatus.textContent = message || '';
+}
+
+function renderSearchResults() {
+  const list = els.searchResults;
+  if (!list) return;
+
+  list.textContent = '';
+  state.search.results.forEach((place, index) => {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'search-result';
+    button.textContent = place.label;
+
+    const detail = document.createElement('small');
+    detail.textContent = place.detail;
+    button.append(detail);
+    button.addEventListener('click', () => selectSearchPlace(index));
+
+    item.append(button);
+    list.append(item);
+  });
+}
+
+function normalizeSearchPlace(row) {
+  if (!row) return null;
+  const lat = Number(row.lat);
+  // Nominatim devuelve "lon"; "lng" se acepta para otros proveedores.
+  const lng = Number(row.lon ?? row.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+
+  const label =
+    typeof row.display_name === 'string' && row.display_name.trim()
+      ? row.display_name.trim()
+      : typeof row.name === 'string' && row.name.trim()
+        ? row.name.trim()
+        : 'Lugar encontrado';
+
+  return {
+    lat,
+    lng,
+    label,
+    detail: `${lat.toFixed(5)}, ${lng.toFixed(5)}`
+  };
+}
+
+function handleSearchSubmit(event) {
+  event.preventDefault();
+  clearSearchDebounce();
+
+  const query = els.searchInput?.value.trim() || '';
+  if (!query) {
+    setSearchStatus('Escribí una calle, un número o un lugar para buscar.');
+    els.searchInput?.focus();
+    return;
+  }
+
+  performPlaceSearch(query, { automatic: false });
+}
+
+function handleSearchInput() {
+  clearSearchDebounce();
+  const query = els.searchInput?.value.trim() || '';
+
+  if (query.length < 3) {
+    state.search.controller?.abort();
+    state.search = { ...state.search, results: [], loading: false, controller: null };
+    renderSearchResults();
+    setSearchStatus(query ? 'Escribí al menos 3 letras para ver sugerencias.' : '');
+    return;
+  }
+
+  state.search.timer = window.setTimeout(() => {
+    performPlaceSearch(query, { automatic: true });
+  }, 700);
+}
+
+async function performPlaceSearch(query, { automatic = false } = {}) {
+  state.search.timer = null;
+  state.search.controller?.abort();
+
+  // Nominatim pide no superar una consulta por segundo.
+  const wait = Math.max(0, 1100 - (Date.now() - state.search.lastRequestAt));
+  if (wait > 0) {
+    state.search.timer = window.setTimeout(() => {
+      performPlaceSearch(query, { automatic });
+    }, wait);
+    return;
+  }
+
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  state.search = {
+    ...state.search,
+    query,
+    results: [],
+    loading: true,
+    error: '',
+    controller,
+    lastRequestAt: Date.now()
+  };
+  renderSearchResults();
+  if (!automatic) setSearchStatus('Buscando lugares…');
+
+  try {
+    const params = new URLSearchParams({
+      q: query,
+      format: 'jsonv2',
+      addressdetails: '1',
+      limit: '5'
+    });
+    const response = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, {
+      headers: { 'Accept-Language': 'es-AR,es;q=0.9' },
+      signal: controller?.signal
+    });
+    if (!response.ok) throw new Error('La búsqueda no respondió correctamente.');
+
+    const rows = await response.json();
+    if (controller?.signal.aborted) return;
+
+    const results = Array.isArray(rows)
+      ? rows.map(normalizeSearchPlace).filter(Boolean)
+      : [];
+    state.search = { ...state.search, results, loading: false, controller: null };
+    renderSearchResults();
+
+    if (results.length) {
+      setSearchStatus(
+        automatic
+          ? `Sugerencias de OpenStreetMap. Elegí un lugar para centrar el mapa.`
+          : `Elegí uno de los ${results.length} lugares encontrados. Datos de OpenStreetMap.`
+      );
+      if (!automatic) els.searchResults?.querySelector('button')?.focus();
+    } else if (!automatic) {
+      setSearchStatus('No encontramos ese lugar. Probá con una dirección más completa.');
+      announce('No encontramos ese lugar.');
+    }
+  } catch (error) {
+    if (error?.name === 'AbortError') return;
+    state.search = {
+      ...state.search,
+      results: [],
+      loading: false,
+      controller: null,
+      error: error?.message || 'Error de búsqueda.'
+    };
+    renderSearchResults();
+    if (!automatic) {
+      setSearchStatus('No pudimos buscar el lugar. Revisá tu conexión y probá de nuevo.');
+      announce('No pudimos buscar el lugar.');
+    }
+  }
+}
+
+function selectSearchPlace(index) {
+  const place = state.search.results[index];
+  if (!place) return;
+
+  mapController?.showSearchLocation(place);
+  setSearchPanel(false);
+  showToast('Mapa centrado en el lugar elegido.');
+  announce(`Mapa centrado en ${place.label}.`);
 }
 
 /* ---------- Mapa ---------- */
@@ -411,11 +671,17 @@ function setInitialFilters(profile) {
     state.filters.mode = 'all';
   }
   state.filters.status = 'todos';
+  state.filters.mine = false;
+}
+
+function activeReports() {
+  return state.reports.filter((report) => !report.hidden);
 }
 
 function getVisibleReports() {
   const priority = new Set(priorityCategoriesFor(state.profile?.mobility));
-  return state.reports
+  return activeReports()
+    .filter((report) => !state.filters.mine || isMyReport(report))
     .filter((report) => state.filters.categories.has(report.categoryId))
     .filter((report) => state.filters.status === 'todos' || report.status === state.filters.status)
     .sort((a, b) => {
@@ -451,12 +717,24 @@ function render({ manageNotice = true } = {}) {
       variant: 'info'
     });
   } else if (!visible.length) {
-    showMapNotice({
-      text: 'No hay reportes con estos filtros.',
-      primaryLabel: 'Ver todos',
-      onPrimary: resetFilters,
-      variant: 'info'
-    });
+    if (state.filters.mine && !activeReports().some(isMyReport)) {
+      showMapNotice({
+        text: 'Todavía no creaste reportes. Cuando hagas uno, vas a poder verlo acá.',
+        primaryLabel: 'Crear reporte',
+        onPrimary: () => {
+          hideMapNotice();
+          openReportSheet();
+        },
+        variant: 'info'
+      });
+    } else {
+      showMapNotice({
+        text: 'No hay reportes con estos filtros.',
+        primaryLabel: 'Ver todos',
+        onPrimary: resetFilters,
+        variant: 'info'
+      });
+    }
   } else {
     hideMapNotice();
   }
@@ -471,20 +749,38 @@ function updateQuickButtons() {
     priority.length > 0 && selected.size === priority.length && priority.every((id) => selected.has(id));
 
   els.quickPriority.hidden = priority.length === 0;
-  els.quickPriority.setAttribute('aria-pressed', String(isPriority));
-  els.quickAll.setAttribute('aria-pressed', String(isAll));
+  els.quickPriority.setAttribute('aria-pressed', String(!state.filters.mine && isPriority));
+  els.quickAll.setAttribute('aria-pressed', String(!state.filters.mine && isAll));
+  els.quickMine?.setAttribute('aria-pressed', String(state.filters.mine));
 
-  if (selected.size === ALL_CATEGORY_IDS.length) state.filters.mode = 'all';
+  if (state.filters.mine) state.filters.mode = 'mine';
+  else if (selected.size === ALL_CATEGORY_IDS.length) state.filters.mode = 'all';
   else if (isPriority) state.filters.mode = 'priority';
   else state.filters.mode = 'custom';
 }
 
 function updateFilterDot() {
-  els.filtersDot.hidden = !(state.filters.status !== 'todos' || state.filters.mode === 'custom');
+  els.filtersDot.hidden = !(
+    state.filters.mine ||
+    state.filters.status !== 'todos' ||
+    state.filters.mode === 'custom'
+  );
 }
 
 function applyQuickCategories(mode) {
   const priority = priorityCategoriesFor(state.profile?.mobility);
+  state.filters.status = 'todos';
+
+  if (mode === 'mine') {
+    state.filters.mine = true;
+    state.filters.categories = new Set(ALL_CATEGORY_IDS);
+    state.filters.mode = 'mine';
+    render();
+    announce('Mostrando los reportes que creaste.');
+    return;
+  }
+
+  state.filters.mine = false;
   if (mode === 'priority' && priority.length) {
     state.filters.categories = new Set(priority);
     state.filters.mode = 'priority';
@@ -494,11 +790,11 @@ function applyQuickCategories(mode) {
     state.filters.mode = 'all';
     announce('Mostrando todos los reportes.');
   }
-  state.filters.status = 'todos';
   render();
 }
 
 function resetFilters() {
+  state.filters.mine = false;
   state.filters.categories = new Set(ALL_CATEGORY_IDS);
   state.filters.status = 'todos';
   state.filters.mode = 'all';
@@ -595,18 +891,78 @@ function locateUser() {
     showToast('El mapa no está disponible en este momento.', 'error');
     return;
   }
+
+  if (state.locationWatchActive) {
+    stopLocationWatch();
+    showToast('Seguimiento de ubicación detenido.');
+    announce('Seguimiento de ubicación detenido.');
+    return;
+  }
+
   requestUserLocation({
     button: els.locate,
     onSuccess: (position) => {
       mapController.showUserLocation(
         [position.coords.latitude, position.coords.longitude],
-        position.coords.accuracy
+        position.coords.accuracy,
+        { immediate: true }
       );
-      announce('Mapa centrado en tu ubicación.');
+      startLocationWatch({ follow: true });
+      announce('Mapa centrado en tu ubicación. Ahora seguimos tu posición en tiempo real.');
+      showToast('Ubicación en vivo activada. Tocá el botón otra vez para detenerla.');
       showNearbyHint();
     },
     onError: (message) => showToast(message, 'error')
   });
+}
+
+function startLocationWatch({ follow = false } = {}) {
+  if (!navigator.geolocation?.watchPosition || state.locationWatchActive) return;
+
+  state.followLocation = Boolean(follow);
+  state.locationWatchId = navigator.geolocation.watchPosition(
+    (position) => {
+      mapController?.showUserLocation(
+        [position.coords.latitude, position.coords.longitude],
+        position.coords.accuracy,
+        { recenter: state.followLocation, immediate: false }
+      );
+    },
+    (error) => {
+      if (error?.code === 1) {
+        stopLocationWatch();
+        showLocationDeniedHint();
+      }
+    },
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 5000 }
+  );
+  state.locationWatchActive = true;
+  updateLocationButton();
+}
+
+function stopLocationWatch() {
+  if (state.locationWatchId !== null && navigator.geolocation?.clearWatch) {
+    navigator.geolocation.clearWatch(state.locationWatchId);
+  }
+  state.locationWatchId = null;
+  state.locationWatchActive = false;
+  state.followLocation = false;
+  updateLocationButton();
+}
+
+function updateLocationButton() {
+  if (!els.locate) return;
+  els.locate.setAttribute('aria-pressed', String(state.locationWatchActive));
+  els.locate.setAttribute(
+    'aria-label',
+    state.locationWatchActive
+      ? 'Detener el seguimiento de mi ubicación en tiempo real'
+      : 'Centrar el mapa en mi ubicación y seguir mi posición'
+  );
+  els.locate.title = state.locationWatchActive
+    ? 'Ubicación en vivo activada. Tocá para detenerla.'
+    : 'Centrar y seguir mi ubicación';
+  els.locate.classList.toggle('is-live', state.locationWatchActive);
 }
 
 /**
@@ -868,7 +1224,7 @@ function openFiltersSheet() {
     title: 'Filtrar reportes',
     content: filtersHTML({
       filters: state.filters,
-      totalReports: state.reports.length,
+      totalReports: activeReports().length,
       visibleCount: visible.length,
       mobility: state.profile?.mobility
     }),
@@ -954,7 +1310,7 @@ function updateFilterSummary() {
   const target = document.getElementById('filter-summary-text');
   if (!target) return;
   const visible = getVisibleReports();
-  target.textContent = `Mostrando ${visible.length} de ${state.reports.length} reportes.`;
+  target.textContent = `Mostrando ${visible.length} de ${activeReports().length} reportes.`;
 }
 
 /* ---------- Lista de reportes ---------- */
@@ -963,7 +1319,11 @@ function openListSheet() {
   const visible = getVisibleReports();
   sheet.open({
     title: 'Reportes en el mapa',
-    content: listHTML({ reports: visible, mobility: state.profile?.mobility, comments: state.comments }),
+    content: listHTML({
+      reports: visible,
+      mobility: state.profile?.mobility,
+      comments: visibleCommentsByReport()
+    }),
     className: 'sheet--list'
   });
   bindListSheet();
@@ -1196,6 +1556,11 @@ async function submitReport(event) {
     return;
   }
 
+  if (Date.now() - state.lastReportAt < 90000) {
+    setFormError('Esperá un momento antes de publicar otro reporte.');
+    return;
+  }
+
   const now = new Date().toISOString();
   const report = {
     id: uid('rep'),
@@ -1219,6 +1584,7 @@ async function submitReport(event) {
     try {
       const saved = await createSharedReport(report);
       state.sharedOnline = true;
+      state.lastReportAt = Date.now();
       updateSyncStatus();
       finishPublishedReport(saved);
     } catch (error) {
@@ -1244,6 +1610,7 @@ async function submitReport(event) {
 
 function finishPublishedReport(report) {
   state.reports = [report, ...state.reports.filter((item) => item.id !== report.id)];
+  state.lastReportAt = Date.now();
   state.draft = null;
   mapController?.clearDraftLocation();
   sheet.close();
@@ -1276,7 +1643,9 @@ function detailContent(report) {
     report,
     vote: state.votes[report.id],
     comments: commentsFor(report.id),
-    userId: state.userId
+    userId: state.userId,
+    commentFlags: state.commentFlags,
+    reportFlagged: Boolean(state.reportFlags[report.id])
   });
 }
 
@@ -1313,6 +1682,22 @@ function bindDetail(report) {
     .querySelector('#comment-form')
     ?.addEventListener('submit', (event) => submitComment(event, report.id));
 
+  body.querySelector('#btn-flag-report')?.addEventListener('click', () => {
+    const box = body.querySelector('#report-flag-box');
+    if (!box) return;
+    box.hidden = !box.hidden;
+    if (!box.hidden) box.querySelector('input')?.focus();
+  });
+  body.querySelector('#btn-cancel-report-flag')?.addEventListener('click', () => {
+    const box = body.querySelector('#report-flag-box');
+    if (box) box.hidden = true;
+  });
+  body.querySelector('#btn-submit-report-flag')?.addEventListener('click', () => submitReportFlag(report.id));
+
+  body.querySelectorAll('[data-flag-comment]').forEach((button) => {
+    button.addEventListener('click', () => openCommentFlagPicker(button, report.id, button.dataset.flagComment));
+  });
+
   body.querySelector('[data-close-detail]')?.addEventListener('click', () => sheet.close());
 }
 
@@ -1331,6 +1716,12 @@ async function submitComment(event, reportId) {
     return;
   }
 
+  const now = Date.now();
+  if (now - state.lastCommentAt < 20000) {
+    showCommentError('Esperá unos segundos antes de publicar otro comentario.');
+    return;
+  }
+
   if (state.shared) {
     setButtonBusy(button, true, 'Publicando…');
     try {
@@ -1342,6 +1733,7 @@ async function submitComment(event, reportId) {
       });
       state.comments = { ...state.comments, [reportId]: [...commentsFor(reportId), saved] };
       state.sharedOnline = true;
+      state.lastCommentAt = Date.now();
       updateSyncStatus();
       finishComment(report);
     } catch (error) {
@@ -1368,6 +1760,7 @@ async function submitComment(event, reportId) {
   }
 
   state.comments = nextComments;
+  state.lastCommentAt = Date.now();
   finishComment(report);
 }
 
@@ -1384,6 +1777,134 @@ function showCommentError(message) {
   error.textContent = message;
   error.hidden = false;
   announce(message);
+}
+
+function openCommentFlagPicker(button, reportId, commentId) {
+  const footer = button.closest('.comment__footer');
+  if (!footer || footer.querySelector('.flag-box')) return;
+  const box = document.createElement('div');
+  box.className = 'flag-box';
+  box.innerHTML = `
+    <h4>¿Por qué querés reportar este comentario?</h4>
+    <div class="flag-options">
+      <label class="flag-option"><input type="radio" name="comment-flag-reason" value="spam"> Spam o publicidad</label>
+      <label class="flag-option"><input type="radio" name="comment-flag-reason" value="ofensivo"> Ofensivo o inapropiado</label>
+      <label class="flag-option"><input type="radio" name="comment-flag-reason" value="falso"> Información falsa</label>
+      <label class="flag-option"><input type="radio" name="comment-flag-reason" value="otro"> Otro motivo</label>
+    </div>
+    <p class="hint">Si más de 3 personas lo avisan, el comentario se oculta.</p>
+    <p class="field-error" role="alert" hidden></p>
+    <div class="form-actions">
+      <button type="button" class="btn btn-secondary btn-sm" data-send-comment-flag>Enviar aviso</button>
+      <button type="button" class="btn btn-link btn-sm" data-cancel-comment-flag>Cancelar</button>
+    </div>`;
+  footer.append(box);
+  box.querySelector('input')?.focus();
+  box.querySelector('[data-cancel-comment-flag]')?.addEventListener('click', () => box.remove());
+  box.querySelector('[data-send-comment-flag]')?.addEventListener('click', () => {
+    const reason = box.querySelector('input:checked')?.value;
+    const error = box.querySelector('.field-error');
+    if (!reason) {
+      if (error) { error.textContent = 'Elegí un motivo.'; error.hidden = false; }
+      return;
+    }
+    submitCommentFlag(reportId, commentId, reason, box);
+  });
+}
+
+async function submitCommentFlag(reportId, commentId, reason, box) {
+  const submit = box.querySelector('[data-send-comment-flag]');
+  if (state.commentFlags[commentId]) {
+    showToast('Ya avisaste sobre este comentario.');
+    box.remove();
+    return;
+  }
+
+  if (state.shared) {
+    setButtonBusy(submit, true, 'Enviando…');
+    try {
+      const result = await flagSharedComment(commentId, state.userId, reason);
+      state.commentFlags = { ...state.commentFlags, [commentId]: { reason, at: new Date().toISOString() } };
+      saveFlags('comment', state.commentFlags);
+      if (result?.removed || result?.hidden) {
+        state.comments = {
+          ...state.comments,
+          [reportId]: commentsFor(reportId).filter((comment) => comment.id !== commentId)
+        };
+        showToast('Gracias. El comentario recibió más de 3 avisos y se ocultó.');
+      } else {
+        showToast('Gracias. Tu aviso quedó registrado.');
+      }
+      const report = state.reports.find((item) => item.id === reportId);
+      if (report) refreshDetail(report);
+    } catch (error) {
+      setButtonBusy(submit, false);
+      const err = box.querySelector('.field-error');
+      if (err) { err.textContent = error?.message || 'No pudimos enviar el aviso.'; err.hidden = false; }
+    }
+    return;
+  }
+
+  // Demo local: no hay otras personas para sumar avisos; se oculta para este usuario.
+  const flags = { ...state.commentFlags, [commentId]: { reason, at: new Date().toISOString() } };
+  state.commentFlags = flags;
+  saveFlags('comment', flags);
+  state.comments = {
+    ...state.comments,
+    [reportId]: commentsFor(reportId).filter((comment) => comment.id !== commentId)
+  };
+  saveComments(state.comments);
+  const report = state.reports.find((item) => item.id === reportId);
+  if (report) refreshDetail(report);
+  showToast('Gracias. El comentario se ocultó en este dispositivo.');
+}
+
+async function submitReportFlag(reportId) {
+  const box = els.sheetBody.querySelector('#report-flag-box');
+  const submit = box?.querySelector('#btn-submit-report-flag');
+  const reason = box?.querySelector('input[name="report-flag-reason"]:checked')?.value;
+  const error = box?.querySelector('#report-flag-error');
+  if (!reason) {
+    if (error) { error.textContent = 'Elegí un motivo.'; error.hidden = false; }
+    return;
+  }
+  if (state.reportFlags[reportId]) {
+    showToast('Ya avisaste sobre este reporte.');
+    return;
+  }
+
+  if (state.shared) {
+    setButtonBusy(submit, true, 'Enviando…');
+    try {
+      const result = await flagSharedReport(reportId, state.userId, reason);
+      state.reportFlags = { ...state.reportFlags, [reportId]: { reason, at: new Date().toISOString() } };
+      saveFlags('report', state.reportFlags);
+      if (result?.hidden) {
+        state.reports = state.reports.filter((item) => item.id !== reportId);
+        render();
+        sheet.close();
+        showToast('Gracias. El reporte recibió más de 3 avisos y se ocultó del mapa.');
+        announce('Reporte ocultado por avisos de la comunidad.');
+        return;
+      }
+      showToast('Gracias. Tu aviso quedó registrado.');
+      const report = state.reports.find((item) => item.id === reportId);
+      if (report) refreshDetail(report);
+    } catch (err) {
+      setButtonBusy(submit, false);
+      if (error) { error.textContent = err?.message || 'No pudimos enviar el aviso.'; error.hidden = false; }
+    }
+    return;
+  }
+
+  const flags = { ...state.reportFlags, [reportId]: { reason, at: new Date().toISOString() } };
+  state.reportFlags = flags;
+  saveFlags('report', flags);
+  state.reports = state.reports.filter((item) => item.id !== reportId);
+  saveReports(state.reports);
+  render();
+  sheet.close();
+  showToast('Gracias. El reporte se ocultó en este dispositivo.');
 }
 
 function handleVote(reportId, type) {

@@ -15,6 +15,7 @@ export function createMapController({ container, onSelectReport, onMapClick, onT
   let map = null;
   let markersLayer = null;
   let draftMarker = null;
+  let searchMarker = null;
   let userLayer = null;
   let pickMode = false;
   let baseLayer = null;
@@ -150,12 +151,48 @@ export function createMapController({ container, onSelectReport, onMapClick, onT
   }
 
   function panToReport(report) {
-    if (!map) return;
-    const targetZoom = Math.max(map.getZoom(), 17);
+    focusCoordinates(report.lat, report.lng, 17);
+  }
+
+  function focusCoordinates(lat, lng, minimumZoom = 16) {
+    if (!map || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return;
+    const targetZoom = Math.max(map.getZoom(), minimumZoom);
     if (prefersReducedMotion()) {
-      map.setView([report.lat, report.lng], targetZoom);
+      map.setView([Number(lat), Number(lng)], targetZoom);
     } else {
-      map.flyTo([report.lat, report.lng], targetZoom, { duration: 0.55 });
+      map.flyTo([Number(lat), Number(lng)], targetZoom, { duration: 0.55 });
+    }
+  }
+
+  function showSearchLocation(location) {
+    if (!map || !location) return;
+    clearSearchLocation();
+
+    searchMarker = L.marker([location.lat, location.lng], {
+      icon: L.divIcon({
+        className: 'rutalibre-marker',
+        html: '<div class="map-pin map-pin--search"><span class="map-pin__icon" aria-hidden="true">⌖</span></div>',
+        iconSize: [48, 58],
+        iconAnchor: [24, 56],
+        tooltipAnchor: [0, -46]
+      }),
+      keyboard: true,
+      zIndexOffset: 850
+    });
+
+    searchMarker.bindTooltip(escapeHTML(location.label || 'Lugar encontrado'), {
+      direction: 'top',
+      className: 'ruta-tooltip',
+      opacity: 1
+    });
+    searchMarker.addTo(map);
+    focusCoordinates(location.lat, location.lng, 16);
+  }
+
+  function clearSearchLocation() {
+    if (searchMarker && map) {
+      map.removeLayer(searchMarker);
+      searchMarker = null;
     }
   }
 
@@ -183,7 +220,7 @@ export function createMapController({ container, onSelectReport, onMapClick, onT
     }
   }
 
-  function showUserLocation(latlng, accuracy = 50, { immediate = false } = {}) {
+  function showUserLocation(latlng, accuracy = 50, { immediate = false, recenter = true } = {}) {
     if (!map) return;
     if (userLayer) map.removeLayer(userLayer);
     userLayer = L.layerGroup().addTo(map);
@@ -208,6 +245,8 @@ export function createMapController({ container, onSelectReport, onMapClick, onT
       keyboard: false,
       zIndexOffset: 900
     }).addTo(userLayer);
+
+    if (!recenter) return;
 
     if (immediate || prefersReducedMotion()) {
       map.setView(latlng, 16);
@@ -258,6 +297,9 @@ export function createMapController({ container, onSelectReport, onMapClick, onT
     renderReports,
     fitReports,
     panToReport,
+    focusCoordinates,
+    showSearchLocation,
+    clearSearchLocation,
     setDraftLocation,
     clearDraftLocation,
     showUserLocation,

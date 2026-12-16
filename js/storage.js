@@ -9,7 +9,9 @@ const KEYS = {
   reports: `${PREFIX}.reports`,
   user: `${PREFIX}.user`,
   votes: `${PREFIX}.votes`,
-  comments: `${PREFIX}.comments`
+  comments: `${PREFIX}.comments`,
+  commentFlags: `${PREFIX}.commentFlags`,
+  reportFlags: `${PREFIX}.reportFlags`
 };
 
 export function getUserId() {
@@ -56,7 +58,9 @@ export function loadReports() {
     if (raw) {
       const parsed = JSON.parse(raw);
       const list = Array.isArray(parsed) ? parsed : parsed?.reports;
-      if (Array.isArray(list)) return list.map(normalizeReport).filter(Boolean);
+      if (Array.isArray(list)) {
+        return list.map(normalizeReport).filter((report) => report && !report.hidden);
+      }
     }
   } catch {
     // Si el contenido está dañado, se regenera la demo.
@@ -116,7 +120,9 @@ export function loadComments() {
     const result = {};
     Object.entries(parsed).forEach(([reportId, list]) => {
       if (!Array.isArray(list)) return;
-      const clean = list.map(normalizeComment).filter(Boolean);
+      const clean = list
+        .map(normalizeComment)
+        .filter((comment) => comment && !comment.hidden);
       if (clean.length) result[reportId] = clean;
     });
     return result;
@@ -137,6 +143,28 @@ export function saveComments(comments) {
         ? 'No hay espacio suficiente en este dispositivo. Probá cerrando algunos reportes con foto.'
         : 'No pudimos guardar tu comentario en este dispositivo.'
     };
+  }
+}
+
+export function loadFlags(key) {
+  const storageKey = key === 'report' ? KEYS.reportFlags : KEYS.commentFlags;
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveFlags(key, flags) {
+  const storageKey = key === 'report' ? KEYS.reportFlags : KEYS.commentFlags;
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(flags));
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -173,7 +201,8 @@ function normalizeReport(report) {
     createdAt,
     lastActivityAt,
     createdBy: typeof report.createdBy === 'string' ? report.createdBy : '',
-    source: report.source === 'demo' ? 'demo' : 'user'
+    source: report.source === 'demo' ? 'demo' : 'user',
+    hidden: Boolean(report.hidden)
   };
 }
 
@@ -188,7 +217,8 @@ function normalizeComment(comment) {
     reportId: typeof comment.reportId === 'string' ? comment.reportId : '',
     authorId: typeof comment.authorId === 'string' ? comment.authorId : '',
     body: body.slice(0, 280),
-    createdAt
+    createdAt,
+    hidden: Boolean(comment.hidden)
   };
 }
 

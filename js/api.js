@@ -14,7 +14,9 @@ const API = SUPABASE_URL.trim()
 const REPORTS_URL = `${API}/rest/v1/reports`;
 const VOTES_URL = `${API}/rest/v1/votes`;
 const COMMENTS_URL = `${API}/rest/v1/comments`;
-const RPC_URL = `${API}/rest/v1/rpc/cast_vote`;
+const VOTE_RPC_URL = `${API}/rest/v1/rpc/cast_vote`;
+const FLAG_COMMENT_RPC_URL = `${API}/rest/v1/rpc/flag_comment`;
+const FLAG_REPORT_RPC_URL = `${API}/rest/v1/rpc/flag_report`;
 
 const MAX_PHOTO_LENGTH = 700000;
 const LEGACY_JWT_KEY = SUPABASE_ANON_KEY.startsWith('eyJ');
@@ -67,7 +69,7 @@ async function request(url, options = {}) {
 }
 
 export async function fetchReports() {
-  const rows = await request(`${REPORTS_URL}?select=*&order=created_at.desc&limit=500`);
+  const rows = await request(`${REPORTS_URL}?select=*&hidden=eq.false&order=created_at.desc&limit=500`);
   if (!Array.isArray(rows)) return [];
   return rows.map(rowToReport).filter(Boolean);
 }
@@ -104,7 +106,7 @@ export async function createSharedReport(report) {
 
 export async function fetchComments() {
   const rows = await request(
-    `${COMMENTS_URL}?select=id,report_id,author_id,body,created_at&order=created_at.asc&limit=1000`
+    `${COMMENTS_URL}?select=id,report_id,author_id,body,created_at&hidden=eq.false&order=created_at.asc&limit=1000`
   );
   const grouped = {};
   if (Array.isArray(rows)) {
@@ -135,7 +137,7 @@ export async function createSharedComment({ id, reportId, authorId, body }) {
 }
 
 export async function castSharedVote(reportId, userId, type) {
-  const data = await request(RPC_URL, {
+  const data = await request(VOTE_RPC_URL, {
     method: 'POST',
     body: JSON.stringify({
       p_report_id: reportId,
@@ -147,6 +149,28 @@ export async function castSharedVote(reportId, userId, type) {
   const saved = rowToReport(row);
   if (!saved) throw new Error('El servidor no devolvió el reporte actualizado.');
   return saved;
+}
+
+export async function flagSharedComment(commentId, userId, reason) {
+  return request(FLAG_COMMENT_RPC_URL, {
+    method: 'POST',
+    body: JSON.stringify({
+      p_comment_id: commentId,
+      p_user_id: userId,
+      p_reason: reason
+    })
+  });
+}
+
+export async function flagSharedReport(reportId, userId, reason) {
+  return request(FLAG_REPORT_RPC_URL, {
+    method: 'POST',
+    body: JSON.stringify({
+      p_report_id: reportId,
+      p_user_id: userId,
+      p_reason: reason
+    })
+  });
 }
 
 function rowToReport(row) {
@@ -173,7 +197,8 @@ function rowToReport(row) {
     createdAt,
     lastActivityAt: normalizeDate(row.last_activity_at) || createdAt,
     createdBy: typeof row.created_by === 'string' ? row.created_by : '',
-    source: row.source === 'demo' ? 'demo' : 'user'
+    source: row.source === 'demo' ? 'demo' : 'user',
+    hidden: Boolean(row.hidden)
   };
 }
 
@@ -193,7 +218,8 @@ function rowToComment(row) {
     reportId: row.report_id,
     authorId: typeof row.author_id === 'string' ? row.author_id : '',
     body: body.slice(0, 280),
-    createdAt
+    createdAt,
+    hidden: Boolean(row.hidden)
   };
 }
 
