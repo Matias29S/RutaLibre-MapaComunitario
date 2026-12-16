@@ -68,6 +68,7 @@ const els = {
   searchPanel: document.getElementById('search-panel'),
   searchForm: document.getElementById('search-form'),
   searchInput: document.getElementById('search-input'),
+  searchClear: document.getElementById('btn-search-clear'),
   searchClose: document.getElementById('btn-search-close'),
   searchStatus: document.getElementById('search-status'),
   searchResults: document.getElementById('search-results'),
@@ -123,6 +124,7 @@ const state = {
   locationWatchId: null,
   locationWatchActive: false,
   followLocation: false,
+  lastUserPosition: null,
   filters: {
     categories: new Set(ALL_CATEGORY_IDS),
     status: 'todos',
@@ -392,6 +394,7 @@ function setupStaticEvents() {
 
   els.searchButton?.addEventListener('click', toggleSearchPanel);
   els.searchClose?.addEventListener('click', () => setSearchPanel(false));
+  els.searchClear?.addEventListener('click', clearSearchInput);
   els.searchForm?.addEventListener('submit', handleSearchSubmit);
   els.searchInput?.addEventListener('input', handleSearchInput);
   document.addEventListener('keydown', (event) => {
@@ -427,9 +430,12 @@ function setSearchPanel(open) {
   state.search.open = Boolean(open);
   els.searchPanel.hidden = !state.search.open;
   els.searchButton?.setAttribute('aria-expanded', String(state.search.open));
+  els.searchButton?.setAttribute('aria-pressed', String(state.search.open));
+  els.mapShell?.classList.toggle('is-search-open', state.search.open);
 
   if (state.search.open) {
     els.searchInput?.focus();
+    updateSearchClearButton();
     return;
   }
 
@@ -444,6 +450,22 @@ function setSearchPanel(open) {
   };
   renderSearchResults();
   setSearchStatus('');
+  clearSearchInput({ focus: false });
+}
+
+function updateSearchClearButton() {
+  if (!els.searchClear) return;
+  els.searchClear.hidden = !(els.searchInput?.value || '');
+}
+
+function clearSearchInput({ focus = true } = {}) {
+  if (els.searchInput) els.searchInput.value = '';
+  updateSearchClearButton();
+  state.search.controller?.abort();
+  state.search = { ...state.search, results: [], loading: false, controller: null, error: '' };
+  renderSearchResults();
+  setSearchStatus('');
+  if (focus) els.searchInput?.focus();
 }
 
 function clearSearchDebounce() {
@@ -467,11 +489,14 @@ function renderSearchResults() {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'search-result';
-    button.textContent = place.label;
+
+    const label = document.createElement('span');
+    label.className = 'search-result__label';
+    label.textContent = place.label;
 
     const detail = document.createElement('small');
     detail.textContent = place.detail;
-    button.append(detail);
+    button.append(label, detail);
     button.addEventListener('click', () => selectSearchPlace(index));
 
     item.append(button);
@@ -517,6 +542,7 @@ function handleSearchSubmit(event) {
 
 function handleSearchInput() {
   clearSearchDebounce();
+  updateSearchClearButton();
   const query = els.searchInput?.value.trim() || '';
 
   if (query.length < 3) {
@@ -892,28 +918,43 @@ function locateUser() {
     return;
   }
 
-  if (state.locationWatchActive) {
-    stopLocationWatch();
-    showToast('Seguimiento de ubicación detenido.');
-    announce('Seguimiento de ubicación detenido.');
+  if (state.locationWatchActive && state.lastUserPosition) {
+    state.followLocation = true;
+    mapController.showUserLocation(
+      state.lastUserPosition.latlng,
+      state.lastUserPosition.accuracy,
+      { immediate: true, recenter: true }
+    );
+    updateLocationButton();
+    announce('Mapa centrado en tu ubicación. Seguimos tu posición en vivo.');
+    showToast('Mapa centrado en tu ubicación.');
+    showNearbyHint();
     return;
   }
 
   requestUserLocation({
     button: els.locate,
     onSuccess: (position) => {
+      rememberUserPosition(position);
       mapController.showUserLocation(
-        [position.coords.latitude, position.coords.longitude],
-        position.coords.accuracy,
+        state.lastUserPosition.latlng,
+        state.lastUserPosition.accuracy,
         { immediate: true }
       );
       startLocationWatch({ follow: true });
       announce('Mapa centrado en tu ubicación. Ahora seguimos tu posición en tiempo real.');
-      showToast('Ubicación en vivo activada. Tocá el botón otra vez para detenerla.');
+      showToast('Ubicación en vivo activada.');
       showNearbyHint();
     },
     onError: (message) => showToast(message, 'error')
   });
+}
+
+function rememberUserPosition(position) {
+  state.lastUserPosition = {
+    latlng: [position.coords.latitude, position.coords.longitude],
+    accuracy: position.coords.accuracy
+  };
 }
 
 function startLocationWatch({ follow = false } = {}) {
@@ -922,9 +963,10 @@ function startLocationWatch({ follow = false } = {}) {
   state.followLocation = Boolean(follow);
   state.locationWatchId = navigator.geolocation.watchPosition(
     (position) => {
+      rememberUserPosition(position);
       mapController?.showUserLocation(
-        [position.coords.latitude, position.coords.longitude],
-        position.coords.accuracy,
+        state.lastUserPosition.latlng,
+        state.lastUserPosition.accuracy,
         { recenter: state.followLocation, immediate: false }
       );
     },
@@ -934,7 +976,7 @@ function startLocationWatch({ follow = false } = {}) {
         showLocationDeniedHint();
       }
     },
-    { enableHighAccuracy: false, timeout: 10000, maximumAge: 5000 }
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 2000 }
   );
   state.locationWatchActive = true;
   updateLocationButton();
@@ -956,18 +998,19 @@ function updateLocationButton() {
   els.locate.setAttribute(
     'aria-label',
     state.locationWatchActive
-      ? 'Detener el seguimiento de mi ubicación en tiempo real'
+      ? 'Volver a mi ubicación. El seguimiento en vivo está activo'
       : 'Centrar el mapa en mi ubicación y seguir mi posición'
   );
   els.locate.title = state.locationWatchActive
-    ? 'Ubicación en vivo activada. Tocá para detenerla.'
+    ? 'Seguimiento activo. Tocá para volver a tu ubicación.'
     : 'Centrar y seguir mi ubicación';
   els.locate.classList.toggle('is-live', state.locationWatchActive);
 }
 
 /**
- * Al abrir la app con un perfil ya configurado, intenta centrar el mapa en la
- * ubicación actual. Si el navegador la bloquea, lo explica una sola vez.
+ * Al abrir la app con un perfil ya configurado, centra el mapa y deja el
+ * seguimiento en vivo activo, como en una app de mapas. Si el navegador
+ * bloquea la ubicación, lo explica una sola vez.
  */
 async function requestInitialLocation() {
   if (initialLocationRequested || !mapController || !navigator.geolocation) return;
@@ -987,19 +1030,21 @@ async function requestInitialLocation() {
 
   navigator.geolocation.getCurrentPosition(
     (position) => {
+      rememberUserPosition(position);
       mapController?.showUserLocation(
-        [position.coords.latitude, position.coords.longitude],
-        position.coords.accuracy,
+        state.lastUserPosition.latlng,
+        state.lastUserPosition.accuracy,
         { immediate: true }
       );
-      announce('Mapa centrado en tu ubicación.');
+      startLocationWatch({ follow: true });
+      announce('Mapa centrado en tu ubicación. El seguimiento en vivo quedó activado.');
       showNearbyHint();
     },
     (error) => {
       // Si el usuario bloqueó el permiso, se lo explica una sola vez.
       if (error?.code === error?.PERMISSION_DENIED) showLocationDeniedHint();
     },
-    { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 }
+    { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
   );
 }
 
@@ -1174,6 +1219,37 @@ function bindProfileForm() {
       if (preview) preview.innerHTML = priorityPreviewHTML(input.value);
     });
   });
+
+  const locationToggle = form.querySelector('#btn-location-toggle');
+  if (locationToggle) {
+    const updateLabel = () => {
+      locationToggle.textContent = state.locationWatchActive
+        ? 'Pausar el seguimiento de ubicación'
+        : 'Activar el seguimiento de ubicación';
+    };
+    updateLabel();
+    locationToggle.addEventListener('click', () => {
+      if (state.locationWatchActive) {
+        stopLocationWatch();
+        showToast('Seguimiento de ubicación pausado.');
+        announce('Seguimiento de ubicación pausado.');
+      } else {
+        startLocationWatch({ follow: true });
+        showToast(
+          state.locationWatchActive
+            ? 'Seguimiento de ubicación activado.'
+            : 'No pudimos activar el seguimiento. Revisá los permisos del navegador.',
+          state.locationWatchActive ? 'info' : 'error'
+        );
+        announce(
+          state.locationWatchActive
+            ? 'Seguimiento de ubicación activado.'
+            : 'No pudimos activar el seguimiento.'
+        );
+      }
+      updateLabel();
+    });
+  }
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();

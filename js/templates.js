@@ -423,6 +423,10 @@ export function profileHTML(profile) {
         ${priorityPreviewHTML(profile.mobility)}
       </div>
 
+      <button type="button" class="btn btn-secondary" id="btn-location-toggle">
+        Pausar o activar el seguimiento de ubicación
+      </button>
+
       <div class="sheet-footer sheet-footer--split">
         <button type="button" class="btn btn-secondary" data-close-profile>Cancelar</button>
         <button type="submit" class="btn btn-primary">Guardar cambios</button>

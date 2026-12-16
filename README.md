@@ -8,7 +8,7 @@ La aplicación está pensada para personas mayores y personas con discapacidad m
 
 - Pantalla inicial para configurar edad y condición de movilidad (ambas opcionales).
 - Mapa interactivo con reportes geolocalizados y estados por color, icono y etiqueta.
-- Centrado automático en la ubicación actual al abrir la app, con opción de seguir la posición en tiempo real.
+- Centrado automático en la ubicación actual y seguimiento en vivo activo desde el primer ingreso, como en una app de mapas.
 - Filtro **Mis reportes** para ver solo los reportes creados desde el dispositivo.
 - Aviso claro si el navegador bloquea la ubicación y alternativa para marcar el lugar en el mapa.
 - Filtros por tipo de problema y estado, con priorización según el perfil.
@@ -92,13 +92,17 @@ Para comprobar que funciona, abrir la URL pública en dos dispositivos o navegad
 
 Si Supabase no responde, la app avisa y vuelve automáticamente a la demo local para no quedar inutilizable.
 
+### Controles del mapa
+
+Todos los controles quedan en una sola barra arriba a la izquierda: **Para mí / Todos / Mis reportes**, buscar, filtros y el contador de reportes. El punto azul sigue tu posición sin que tengas que tocar nada. El botón redondo vuelve al lugar donde estás si te alejaste; si querés ahorrar batería, podés pausar el seguimiento desde **Mi perfil**.
+
 ### Ubicación en tiempo real
 
-El botón redondo de ubicación centra el mapa y activa el seguimiento en vivo del dispositivo. Mientras está activo, el punto azul se actualiza solo y el botón queda marcado en verde; volver a tocarlo detiene el seguimiento. Usa `watchPosition` del navegador: no sube la ubicación a ningún servidor, solo la muestra en el mapa. Conviene detenerla cuando ya no se necesita para ahorrar batería.
+Al abrir la app con el permiso concedido, el mapa se centra en tu ubicación y queda siguiéndote en vivo. El punto azul se actualiza solo y el botón de ubicación queda marcado en verde. Usa `watchPosition` del navegador: no sube la ubicación a ningún servidor, solo la muestra en el mapa. Si el navegador bloquea el permiso, se explica una sola vez y se puede marcar el lugar a mano.
 
 ### Búsqueda de lugares
 
-El botón **Buscar** abre un campo donde se puede escribir una calle, un número o un lugar. A partir de 3 letras aparecen sugerencias automáticas; también se puede apretar **Buscar** o `Enter`. Los resultados vienen de [Nominatim](https://nominatim.org/) (OpenStreetMap) y se muestran como botones grandes: al elegir uno, el mapa se centra ahí y deja una marca azul temporal. No hace falta iniciar sesión ni compartir la ubicación para usar esta búsqueda.
+El icono de lupa de la barra superior abre un campo compacto: escribí una calle, un número o un lugar y aparecen sugerencias desde las 3 letras. También podés apretar `Enter` o la flecha para buscar. El campo tiene un botón para borrar lo escrito y otro para cerrar. Los resultados vienen de [Nominatim](https://nominatim.org/) (OpenStreetMap) y se muestran como botones grandes: al elegir uno, el mapa se centra ahí y deja una marca azul temporal. No hace falta iniciar sesión ni compartir la ubicación para usar esta búsqueda.
 
 No se usa el buscador de Google Maps porque sus APIs requieren clave, facturación y condiciones de uso propietarias. Como alternativas futuras se podrían agregar búsqueda por barrio o categoría (“rampas cerca de…”), lugares guardados e indicaciones para llegar al reporte.
 
@@ -112,7 +116,7 @@ No se usa el buscador de Google Maps porque sus APIs requieren clave, facturaci�
 
 ### Mis reportes
 
-El botón **Mis reportes** del mapa filtra la lista y los marcadores para mostrar solo los reportes creados con el identificador guardado en ese dispositivo. Si no hay ninguno, el aviso ofrece crear el primero. Si se borran los datos del navegador, ese identificador cambia y los reportes anteriores ya no aparecerán como propios.
+El botón **Mis reportes** de la barra superior filtra la lista y los marcadores para mostrar solo los reportes creados con el identificador guardado en ese dispositivo. Si no hay ninguno, el aviso ofrece crear el primero. Si se borran los datos del navegador, ese identificador cambia y los reportes anteriores ya no aparecerán como propios.
 
 ## Datos y privacidad
 
