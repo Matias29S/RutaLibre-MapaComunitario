@@ -696,6 +696,10 @@
 
 /* ---------- Lista de reportes ---------- */
 
+.list-tabs {
+  margin-bottom: 14px;
+}
+
 .list-intro {
   margin: 0 0 12px;
   color: var(--muted);
@@ -1044,6 +1048,12 @@
 .search-input::placeholder {
   color: var(--muted);
   font-weight: 500;
+}
+.search-input::-webkit-search-cancel-button,
+.search-input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
 }
 .search-form__submit,
 .search-form__icon-btn {

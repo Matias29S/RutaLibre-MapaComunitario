@@ -475,11 +475,14 @@ textarea[aria-invalid="true"] {
     scroll-behavior: auto;
   }
 
-  *,
-  *::before,
-  *::after {
+  .sheet,
+  .toast,
+  .modal,
+  .spinner,
+  .map-status__dot {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
 }

@@ -150,6 +150,7 @@ let firstRender = true;
 let initialLocationRequested = false;
 
 const LOCATION_HINT_KEY = 'rutalibre.v1.locationHint';
+const MAX_REPORT_DISTANCE_M = 1500;
 
 /* ---------- Reportes compartidos ---------- */
 
@@ -161,7 +162,7 @@ function updateSyncStatus() {
 
   if (!state.shared) {
     els.syncStatus.className = 'map-status map-status--local';
-    els.syncStatusText.textContent = 'Modo demo local';
+    els.syncStatusText.textContent = 'Modo local';
     return;
   }
 
@@ -403,10 +404,10 @@ function setupStaticEvents() {
     if (event.key === 'Escape' && state.search.open && inSearch) setSearchPanel(false);
   });
 
-  els.quickPriority.addEventListener('click', () => {
+  els.quickPriority?.addEventListener('click', () => {
     applyQuickCategories('priority');
   });
-  els.quickAll.addEventListener('click', () => {
+  els.quickAll?.addEventListener('click', () => {
     applyQuickCategories('all');
   });
   els.quickMine?.addEventListener('click', () => {
@@ -428,28 +429,12 @@ function setSearchPanel(open) {
   if (!els.searchPanel) return;
 
   state.search.open = Boolean(open);
-  els.searchPanel.hidden = !state.search.open;
-  els.searchButton?.setAttribute('aria-expanded', String(state.search.open));
-  els.searchButton?.setAttribute('aria-pressed', String(state.search.open));
-  els.mapShell?.classList.toggle('is-search-open', state.search.open);
-
   if (state.search.open) {
-    els.searchInput?.focus();
     updateSearchClearButton();
     return;
   }
 
   clearSearchDebounce();
-  state.search.controller?.abort();
-  state.search = {
-    ...state.search,
-    results: [],
-    loading: false,
-    controller: null,
-    error: ''
-  };
-  renderSearchResults();
-  setSearchStatus('');
   clearSearchInput({ focus: false });
 }
 
@@ -484,6 +469,7 @@ function renderSearchResults() {
   if (!list) return;
 
   list.textContent = '';
+  els.mapShell?.classList.toggle('is-search-open', state.search.results.length > 0);
   state.search.results.forEach((place, index) => {
     const item = document.createElement('li');
     const button = document.createElement('button');
@@ -724,8 +710,8 @@ function render({ manageNotice = true } = {}) {
   mapController?.renderReports(visible);
 
   const countLabel = `${visible.length} ${visible.length === 1 ? 'reporte' : 'reportes'}`;
-  els.visibleCount.textContent = countLabel;
-  els.listButton.setAttribute('aria-label', `Ver lista de ${countLabel}`);
+  if (els.visibleCount) els.visibleCount.textContent = String(visible.length);
+  els.listButton.setAttribute('aria-label', `Ver reportes. ${countLabel} visibles.`);
 
   updateQuickButtons();
   updateFilterDot();
@@ -774,9 +760,11 @@ function updateQuickButtons() {
   const isPriority =
     priority.length > 0 && selected.size === priority.length && priority.every((id) => selected.has(id));
 
-  els.quickPriority.hidden = priority.length === 0;
-  els.quickPriority.setAttribute('aria-pressed', String(!state.filters.mine && isPriority));
-  els.quickAll.setAttribute('aria-pressed', String(!state.filters.mine && isAll));
+  if (els.quickPriority) {
+    els.quickPriority.hidden = priority.length === 0;
+    els.quickPriority.setAttribute('aria-pressed', String(!state.filters.mine && isPriority));
+  }
+  els.quickAll?.setAttribute('aria-pressed', String(!state.filters.mine && isAll));
   els.quickMine?.setAttribute('aria-pressed', String(state.filters.mine));
 
   if (state.filters.mine) state.filters.mode = 'mine';
@@ -903,32 +891,35 @@ function cancelPicking() {
 
 function chooseLocation(latlng) {
   if (!state.draft || !latlng) return;
+  const distanceError = validateReportDistance(latlng);
+  if (distanceError) {
+    showToast(distanceError, 'error', 7000);
+    announce('No se pudo marcar ese lugar.');
+    return;
+  }
   state.draft.location = { lat: latlng.lat, lng: latlng.lng };
   mapController?.setDraftLocation(state.draft.location);
   setPickMode(false);
   openReportSheet('input[name="report-category"]');
-  announce('Ubicación marcada. Ahora elegí el tipo de problema.');
+  announce('Ubicaci?n marcada. Ahora eleg? el tipo de problema.');
 }
 
 /* ---------- Ubicación del usuario ---------- */
 
 function locateUser() {
   if (!mapController) {
-    showToast('El mapa no está disponible en este momento.', 'error');
+    showToast('El mapa no est? disponible en este momento.', 'error');
     return;
   }
 
-  if (state.locationWatchActive && state.lastUserPosition) {
-    state.followLocation = true;
+  if (state.lastUserPosition) {
     mapController.showUserLocation(
       state.lastUserPosition.latlng,
       state.lastUserPosition.accuracy,
       { immediate: true, recenter: true }
     );
-    updateLocationButton();
-    announce('Mapa centrado en tu ubicación. Seguimos tu posición en vivo.');
-    showToast('Mapa centrado en tu ubicación.');
-    showNearbyHint();
+    if (!state.locationWatchActive) startLocationWatch();
+    announce('Mapa centrado en tu ubicaci?n.');
     return;
   }
 
@@ -939,12 +930,10 @@ function locateUser() {
       mapController.showUserLocation(
         state.lastUserPosition.latlng,
         state.lastUserPosition.accuracy,
-        { immediate: true }
+        { immediate: true, recenter: true }
       );
-      startLocationWatch({ follow: true });
-      announce('Mapa centrado en tu ubicación. Ahora seguimos tu posición en tiempo real.');
-      showToast('Ubicación en vivo activada.');
-      showNearbyHint();
+      startLocationWatch();
+      announce('Mapa centrado en tu ubicaci?n.');
     },
     onError: (message) => showToast(message, 'error')
   });
@@ -957,17 +946,17 @@ function rememberUserPosition(position) {
   };
 }
 
-function startLocationWatch({ follow = false } = {}) {
+function startLocationWatch() {
   if (!navigator.geolocation?.watchPosition || state.locationWatchActive) return;
 
-  state.followLocation = Boolean(follow);
   state.locationWatchId = navigator.geolocation.watchPosition(
     (position) => {
       rememberUserPosition(position);
+      // Solo actualiza el punto azul; no mueve la c?mara para no molestar.
       mapController?.showUserLocation(
         state.lastUserPosition.latlng,
         state.lastUserPosition.accuracy,
-        { recenter: state.followLocation, immediate: false }
+        { recenter: false }
       );
     },
     (error) => {
@@ -976,7 +965,7 @@ function startLocationWatch({ follow = false } = {}) {
         showLocationDeniedHint();
       }
     },
-    { enableHighAccuracy: true, timeout: 10000, maximumAge: 2000 }
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 }
   );
   state.locationWatchActive = true;
   updateLocationButton();
@@ -998,19 +987,17 @@ function updateLocationButton() {
   els.locate.setAttribute(
     'aria-label',
     state.locationWatchActive
-      ? 'Volver a mi ubicación. El seguimiento en vivo está activo'
-      : 'Centrar el mapa en mi ubicación y seguir mi posición'
+      ? 'Ir a mi ubicaci?n. El seguimiento est? activo'
+      : 'Mostrar mi ubicaci?n en el mapa'
   );
   els.locate.title = state.locationWatchActive
-    ? 'Seguimiento activo. Tocá para volver a tu ubicación.'
-    : 'Centrar y seguir mi ubicación';
+    ? 'Seguimiento activo. Toc? para centrar tu ubicaci?n.'
+    : 'Mostrar mi ubicaci?n';
   els.locate.classList.toggle('is-live', state.locationWatchActive);
 }
 
 /**
- * Al abrir la app con un perfil ya configurado, centra el mapa y deja el
- * seguimiento en vivo activo, como en una app de mapas. Si el navegador
- * bloquea la ubicación, lo explica una sola vez.
+ * Al abrir la app, centra una vez y luego solo actualiza el punto azul.
  */
 async function requestInitialLocation() {
   if (initialLocationRequested || !mapController || !navigator.geolocation) return;
@@ -1034,56 +1021,59 @@ async function requestInitialLocation() {
       mapController?.showUserLocation(
         state.lastUserPosition.latlng,
         state.lastUserPosition.accuracy,
-        { immediate: true }
+        { immediate: true, recenter: true }
       );
-      startLocationWatch({ follow: true });
-      announce('Mapa centrado en tu ubicación. El seguimiento en vivo quedó activado.');
-      showNearbyHint();
+      startLocationWatch();
+      announce('Mapa centrado en tu ubicaci?n.');
     },
     (error) => {
-      // Si el usuario bloqueó el permiso, se lo explica una sola vez.
       if (error?.code === error?.PERMISSION_DENIED) showLocationDeniedHint();
     },
-    { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
   );
 }
 
-/** Explica una sola vez cómo habilitar la ubicación si el navegador la bloqueó. */
 function showLocationDeniedHint() {
   try {
     if (localStorage.getItem(LOCATION_HINT_KEY) === '1') return;
     localStorage.setItem(LOCATION_HINT_KEY, '1');
   } catch {
-    // Si el almacenamiento no está disponible, se muestra igual.
+    // Si el almacenamiento no est? disponible, se muestra igual.
   }
 
   showToast(
-    'Tu ubicación está bloqueada en el navegador. Habilitala en los permisos del sitio o marcá el lugar en el mapa.',
+    'Tu ubicaci?n est? bloqueada en el navegador. Habilitala en los permisos del sitio o marc? el lugar en el mapa.',
     'info',
     8000
   );
 }
 
-/** Avisa cuando la ubicación actual quedó lejos de los reportes visibles. */
-function showNearbyHint() {
-  if (!state.visibleReports.length) return;
-  const bounds = mapController?.getBounds();
-  if (!bounds) return;
+function distanceMeters(a, b) {
+  const toRad = (value) => (value * Math.PI) / 180;
+  const R = 6371000;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const lat1 = toRad(a.lat);
+  const lat2 = toRad(b.lat);
+  const s =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 2 * R * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+}
 
-  const hasNearby = state.visibleReports.some((report) => bounds.contains([report.lat, report.lng]));
-  if (hasNearby) return;
-
-  showMapNotice({
-    text: 'No hay reportes cerca de tu ubicación. Podés ver los ejemplos de la zona del Congreso.',
-    primaryLabel: 'Ver ejemplos',
-    onPrimary: () => {
-      mapController?.fitReports(state.visibleReports);
-      hideMapNotice();
-    },
-    secondaryLabel: 'Cerrar',
-    onSecondary: hideMapNotice,
-    variant: 'info'
-  });
+function validateReportDistance(latlng) {
+  if (!state.lastUserPosition) {
+    return 'Activ? tu ubicaci?n para confirmar que est?s cerca del lugar. Si no pod?s, acerc? el mapa a donde est?s y volv? a intentarlo.';
+  }
+  const here = { lat: state.lastUserPosition.latlng[0], lng: state.lastUserPosition.latlng[1] };
+  const there = { lat: Number(latlng.lat), lng: Number(latlng.lng) };
+  const distance = distanceMeters(here, there);
+  if (distance > MAX_REPORT_DISTANCE_M) {
+    const km = (distance / 1000).toFixed(1).replace('.', ',');
+    const maxKm = (MAX_REPORT_DISTANCE_M / 1000).toFixed(1).replace('.', ',');
+    return `El punto elegido est? a ${km} km de tu ubicaci?n. Para evitar reportes falsos, solo pod?s reportar lugares cercanos (hasta ${maxKm} km).`;
+  }
+  return '';
 }
 
 function requestUserLocation({ button, onSuccess, onError }) {
@@ -1392,21 +1382,43 @@ function updateFilterSummary() {
 /* ---------- Lista de reportes ---------- */
 
 function openListSheet() {
-  const visible = getVisibleReports();
+  const mine = Boolean(state.filters.mine);
+  const reports = reportsForList(mine);
   sheet.open({
-    title: 'Reportes en el mapa',
+    title: 'Reportes',
     content: listHTML({
-      reports: visible,
+      reports,
       mobility: state.profile?.mobility,
-      comments: visibleCommentsByReport()
+      comments: visibleCommentsByReport(),
+      mine
     }),
     className: 'sheet--list'
   });
   bindListSheet();
 }
 
+function reportsForList(mine) {
+  const reports = mine ? activeReports().filter(isMyReport) : activeReports();
+  return [...reports].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+}
+
 function bindListSheet() {
   const body = els.sheetBody;
+
+  body.querySelectorAll('[data-list-mode]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const mine = button.dataset.listMode === 'mine';
+      state.filters.mine = mine;
+      if (!mine) {
+        state.filters.categories = new Set(ALL_CATEGORY_IDS);
+        state.filters.status = 'todos';
+      }
+      render({ manageNotice: false });
+      sheet.close();
+      openListSheet();
+      announce(mine ? 'Mostrando los reportes que creaste.' : 'Mostrando todos los reportes.');
+    });
+  });
 
   body.querySelectorAll('[data-report-id]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -1506,18 +1518,14 @@ function bindLocationControls() {
       button: useLocation,
       onSuccess: (position) => {
         if (!state.draft || !sheet.isOpen) return;
-        const location = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude
-        };
+        rememberUserPosition(position);
+        const location = { lat: position.coords.latitude, lng: position.coords.longitude };
         state.draft.location = location;
-        mapController?.showUserLocation(
-          [location.lat, location.lng],
-          position.coords.accuracy
-        );
+        mapController?.showUserLocation([location.lat, location.lng], position.coords.accuracy, { recenter: false });
         mapController?.setDraftLocation(location);
         updateLocationBox();
-        announce('Ubicación marcada. Ahora elegí el tipo de problema.');
+        if (!state.locationWatchActive) startLocationWatch();
+        announce('Ubicaci?n marcada. Ahora eleg? el tipo de problema.');
         requestAnimationFrame(() => {
           document.querySelector('input[name="report-category"]')?.focus();
         });
@@ -1629,6 +1637,13 @@ async function submitReport(event) {
     if (!state.draft.location) locationBox?.classList.add('is-invalid');
     if (!state.draft.categoryId) categoryGrid?.classList.add('is-invalid');
     setFormError(`Falta elegir ${missing.join(' y ')}.`);
+    return;
+  }
+
+  const distanceError = validateReportDistance(state.draft.location);
+  if (distanceError) {
+    document.getElementById('location-box')?.classList.add('is-invalid');
+    setFormError(distanceError);
     return;
   }
 

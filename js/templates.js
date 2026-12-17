@@ -434,16 +434,22 @@ export function profileHTML(profile) {
     </form>`;
 }
 
-export function listHTML({ reports, mobility, comments = {} }) {
+export function listHTML({ reports, mobility, comments = {}, mine = false }) {
   const priority = priorityCategoriesFor(mobility);
+  const tabs = `
+    <div class="segmented list-tabs" role="group" aria-label="Qué reportes ver">
+      <button type="button" class="segmented__btn" data-list-mode="all" aria-pressed="${!mine}">Todos</button>
+      <button type="button" class="segmented__btn" data-list-mode="mine" aria-pressed="${mine}">Mis reportes</button>
+    </div>`;
 
   if (!reports.length) {
     return `
+      ${tabs}
       <div class="empty-state">
         <div class="empty-state__icon" aria-hidden="true">🔎</div>
-        <h3>No hay reportes con estos filtros</h3>
-        <p>Probá mostrando todos los tipos de problema.</p>
-        <button type="button" class="btn btn-primary" data-reset-filters>Mostrar todos</button>
+        <h3>${mine ? 'Todavía no creaste reportes' : 'No hay reportes para mostrar'}</h3>
+        <p>${mine ? 'Cuando hagas uno, vas a poder abrirlo desde acá.' : 'Probá con otros filtros o creá el primer reporte.'}</p>
+        <button type="button" class="btn btn-primary" data-list-mode="all">Ver todos</button>
       </div>`;
   }
 
@@ -480,7 +486,8 @@ export function listHTML({ reports, mobility, comments = {} }) {
     .join('');
 
   return `
-    <p class="list-intro">${reports.length} ${reports.length === 1 ? 'reporte visible' : 'reportes visibles'}, ordenados según tu perfil y la fecha.</p>
+    ${tabs}
+    <p class="list-intro">${reports.length} ${reports.length === 1 ? 'reporte visible' : 'reportes visibles'}, ordenados por fecha.</p>
     <ul class="report-list">${items}</ul>
     <div class="sheet-footer">
       <button type="button" class="btn btn-secondary btn-block" data-close-list>Cerrar</button>

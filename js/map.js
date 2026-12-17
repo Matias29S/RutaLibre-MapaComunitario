@@ -34,7 +34,12 @@ export function createMapController({ container, onSelectReport, onMapClick, onT
       maxZoom: 19,
       zoomControl: false,
       attributionControl: true,
-      worldCopyJump: true
+      worldCopyJump: true,
+      dragging: true,
+      touchZoom: true,
+      doubleClickZoom: true,
+      scrollWheelZoom: true,
+      inertia: true
     });
 
     baseLayer = L.tileLayer(TILES, {

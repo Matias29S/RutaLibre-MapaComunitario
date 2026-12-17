@@ -1,6 +1,6 @@
 /** Persistencia local. La app funciona sin cuenta y sin servidor. */
 
-import { CATEGORY_BY_ID, STATUSES, createSeedReports } from './data.js';
+import { CATEGORY_BY_ID, STATUSES } from './data.js';
 import { uid } from './utils.js';
 
 const PREFIX = 'rutalibre.v1';
@@ -63,12 +63,10 @@ export function loadReports() {
       }
     }
   } catch {
-    // Si el contenido está dañado, se regenera la demo.
+    // Si el contenido est? da?ado, empezamos vac?o.
   }
 
-  const seeded = createSeedReports();
-  saveReports(seeded);
-  return seeded;
+  return [];
 }
 
 /**

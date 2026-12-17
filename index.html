@@ -49,40 +49,7 @@
       </div>
 
       <div class="map-topbar">
-        <div class="map-toolbar" role="toolbar" aria-label="Controles del mapa">
-          <div class="segmented" role="group" aria-label="Qué reportes mostrar">
-            <button type="button" class="segmented__btn" id="quick-priority" aria-pressed="true">Para mí</button>
-            <button type="button" class="segmented__btn" id="quick-all" aria-pressed="false">Todos</button>
-            <button type="button" class="segmented__btn" id="quick-mine" aria-pressed="false">Mis reportes</button>
-            <span class="toolbar-divider" aria-hidden="true"></span>
-            <button type="button" class="segmented__btn segmented__btn--icon" id="btn-search-place" aria-label="Buscar un lugar en el mapa" aria-expanded="false" aria-pressed="false" aria-controls="search-panel">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="6.5"></circle>
-                <path d="m16.5 16.5 3.5 3.5"></path>
-              </svg>
-              <span class="sr-only">Buscar</span>
-            </button>
-            <button type="button" class="segmented__btn segmented__btn--icon" id="btn-filters" aria-label="Abrir filtros del mapa">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                <path d="M4 7h16M7 12h10M10 17h4"></path>
-              </svg>
-              <span class="filter-dot" id="filters-dot" hidden></span>
-              <span class="sr-only">Filtros</span>
-            </button>
-            <span class="toolbar-divider" aria-hidden="true"></span>
-            <button type="button" class="segmented__btn segmented__btn--count" id="btn-list" aria-label="Ver lista de reportes">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                <path d="M8 6h13M8 12h13M8 18h13"></path>
-                <circle cx="3.5" cy="6" r="1" fill="currentColor" stroke="none"></circle>
-                <circle cx="3.5" cy="12" r="1" fill="currentColor" stroke="none"></circle>
-                <circle cx="3.5" cy="18" r="1" fill="currentColor" stroke="none"></circle>
-              </svg>
-              <span id="visible-count">0 reportes</span>
-            </button>
-          </div>
-        </div>
-
-        <div id="search-panel" class="search-panel" hidden>
+        <div id="search-panel" class="search-panel">
           <form id="search-form" class="search-form" role="search">
             <span class="search-form__icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -91,7 +58,7 @@
               </svg>
             </span>
             <label class="sr-only" for="search-input">Buscar calle o lugar</label>
-            <input id="search-input" class="search-input" type="search" name="q" placeholder="Buscar calle o lugar" autocomplete="off">
+            <input id="search-input" class="search-input" type="text" name="q" placeholder="Buscar calle o lugar" autocomplete="off" inputmode="search" enterkeyhint="search" spellcheck="false">
             <button type="button" class="search-form__icon-btn" id="btn-search-clear" aria-label="Borrar lo que escribiste" hidden>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                 <path d="M6 6l12 12M18 6 6 18"></path>
@@ -100,11 +67,6 @@
             <button type="submit" class="search-form__submit" id="btn-search-submit" aria-label="Buscar lugar">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M5 12h14M13 6l6 6-6 6"></path>
-              </svg>
-            </button>
-            <button type="button" class="search-form__icon-btn" id="btn-search-close" aria-label="Cerrar búsqueda">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                <path d="M6 6l12 12M18 6 6 18"></path>
               </svg>
             </button>
           </form>
@@ -122,9 +84,28 @@
       </div>
 
       <div class="map-bottom-left">
+        <div class="bottom-controls">
+          <button type="button" class="map-pill" id="btn-list" aria-label="Ver reportes">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M8 6h13M8 12h13M8 18h13"></path>
+              <circle cx="3.5" cy="6" r="1" fill="currentColor" stroke="none"></circle>
+              <circle cx="3.5" cy="12" r="1" fill="currentColor" stroke="none"></circle>
+              <circle cx="3.5" cy="18" r="1" fill="currentColor" stroke="none"></circle>
+            </svg>
+            <span>Reportes</span>
+            <span class="map-pill__count" id="visible-count">0</span>
+          </button>
+          <button type="button" class="map-pill" id="btn-filters" aria-label="Abrir filtros del mapa">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16M7 12h10M10 17h4"></path>
+            </svg>
+            <span>Filtros</span>
+            <span class="filter-dot" id="filters-dot" hidden></span>
+          </button>
+        </div>
         <span class="map-status" id="sync-status" role="status" hidden>
           <span class="map-status__dot" aria-hidden="true"></span>
-          <span id="sync-status-text">Modo demo local</span>
+          <span id="sync-status-text">Modo local</span>
         </span>
       </div>
 

@@ -94,7 +94,7 @@ Si Supabase no responde, la app avisa y vuelve automáticamente a la demo local 
 
 ### Controles del mapa
 
-Todos los controles quedan en una sola barra arriba a la izquierda: **Para mí / Todos / Mis reportes**, buscar, filtros y el contador de reportes. El punto azul sigue tu posición sin que tengas que tocar nada. El botón redondo vuelve al lugar donde estás si te alejaste; si querés ahorrar batería, podés pausar el seguimiento desde **Mi perfil**.
+Arriba queda solo la barra de búsqueda. Abajo a la izquierda están **Reportes** (con la cantidad visible) y **Filtros**. Al tocar **Reportes** se abre una lista con dos pestañas: **Todos** y **Mis reportes**; al elegir uno de los tuyos se abre directamente su detalle. El punto azul sigue tu posición sin que tengas que tocar nada. El botón redondo vuelve al lugar donde estás si te alejaste; si querés ahorrar batería, podés pausar el seguimiento desde **Mi perfil**.
 
 ### Ubicación en tiempo real
 
@@ -102,7 +102,7 @@ Al abrir la app con el permiso concedido, el mapa se centra en tu ubicación y q
 
 ### Búsqueda de lugares
 
-El icono de lupa de la barra superior abre un campo compacto: escribí una calle, un número o un lugar y aparecen sugerencias desde las 3 letras. También podés apretar `Enter` o la flecha para buscar. El campo tiene un botón para borrar lo escrito y otro para cerrar. Los resultados vienen de [Nominatim](https://nominatim.org/) (OpenStreetMap) y se muestran como botones grandes: al elegir uno, el mapa se centra ahí y deja una marca azul temporal. No hace falta iniciar sesión ni compartir la ubicación para usar esta búsqueda.
+La barra de búsqueda queda siempre visible arriba, separada de los demás controles. Escribí una calle, un número o un lugar: aparecen sugerencias desde las 3 letras. También podés apretar `Enter` o la flecha para buscar, y el botón de la X borra lo escrito. Los resultados vienen de [Nominatim](https://nominatim.org/) (OpenStreetMap) y se muestran como botones grandes: al elegir uno, el mapa se centra ahí y deja una marca azul temporal. No hace falta iniciar sesión ni compartir la ubicación para usar esta búsqueda.
 
 No se usa el buscador de Google Maps porque sus APIs requieren clave, facturación y condiciones de uso propietarias. Como alternativas futuras se podrían agregar búsqueda por barrio o categoría (“rampas cerca de…”), lugares guardados e indicaciones para llegar al reporte.
 
@@ -113,6 +113,10 @@ No se usa el buscador de Google Maps porque sus APIs requieren clave, facturaci�
 - Cada persona puede avisar una sola vez por comentario o reporte. No podés avisar sobre tu propio comentario ni sobre tu propio reporte.
 - Con **más de 3 avisos** de personas distintas: el comentario se elimina y el reporte queda oculto del mapa y de la lista. No es una revisión oficial: es una regla automática de convivencia.
 - Para frenar publicaciones masivas, el servidor permite como máximo 1 reporte cada 90 segundos y 8 reportes por día por dispositivo; y 1 comentario cada 20 segundos y 20 comentarios por día por dispositivo. La app muestra un aviso antes de enviar si se intenta demasiado rápido.
+
+### L?mite de distancia para reportar
+
+Para evitar reportes falsos, solo se puede marcar un reporte cerca de la ubicaci?n actual del dispositivo (hasta 1,5 km). Si la ubicaci?n no est? activa, la app pide activarla antes de guardar el reporte.
 
 ### Mis reportes
 
