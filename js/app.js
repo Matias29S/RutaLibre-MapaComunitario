@@ -216,11 +216,7 @@ async function loadSharedReports({ initial = false } = {}) {
     updateSyncStatus();
     render();
 
-    if (!reports.length) {
-      showEmptySharedNotice();
-    } else if (initial) {
-      showToast('Reportes de la comunidad actualizados.', 'info');
-    }
+    if (!reports.length) showEmptySharedNotice();
   } catch (error) {
     state.loadingRemote = false;
     state.sharedOnline = false;
@@ -637,7 +633,6 @@ function selectSearchPlace(index) {
 
   mapController?.showSearchLocation(place);
   setSearchPanel(false);
-  showToast('Mapa centrado en el lugar elegido.');
   announce(`Mapa centrado en ${place.label}.`);
 }
 
@@ -936,7 +931,6 @@ function locateUser() {
         { immediate: true, recenter: true }
       );
       if (!state.locationWatchActive) startLocationWatch();
-      showToast('Ubicaci?n actualizada.');
       announce('Ubicaci?n actualizada y mapa centrado en tu posici?n.');
     },
     onError: (message) => showToast(message, 'error')
@@ -1158,7 +1152,6 @@ function completeOnboarding(profile, message) {
   hideOnboarding({ focus: true });
   render();
   requestInitialLocation();
-  showToast(message);
   announce('Mapa listo. Podés consultar los reportes y agregar uno nuevo.');
 }
 
@@ -1221,16 +1214,15 @@ function bindProfileForm() {
     locationToggle.addEventListener('click', () => {
       if (state.locationWatchActive) {
         stopLocationWatch();
-        showToast('Seguimiento de ubicación pausado.');
         announce('Seguimiento de ubicación pausado.');
       } else {
         startLocationWatch({ follow: true });
-        showToast(
-          state.locationWatchActive
-            ? 'Seguimiento de ubicación activado.'
-            : 'No pudimos activar el seguimiento. Revisá los permisos del navegador.',
-          state.locationWatchActive ? 'info' : 'error'
-        );
+        if (!state.locationWatchActive) {
+          showToast(
+            'No pudimos activar el seguimiento. Revisá los permisos del navegador.',
+            'error'
+          );
+        }
         announce(
           state.locationWatchActive
             ? 'Seguimiento de ubicación activado.'
@@ -1275,7 +1267,6 @@ function bindProfileForm() {
 
     sheet.close();
     render();
-    showToast('Preferencias guardadas.');
     announce('Preferencias guardadas. El mapa se actualizó.');
   });
 
