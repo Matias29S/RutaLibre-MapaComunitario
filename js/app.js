@@ -476,13 +476,22 @@ function renderSearchResults() {
     button.type = 'button';
     button.className = 'search-result';
 
+    const icon = document.createElement('span');
+    icon.className = 'search-result__icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M12 21s-6.5-5.4-6.5-10.2A6.5 6.5 0 0 1 12 4.3a6.5 6.5 0 0 1 6.5 6.5C18.5 15.6 12 21 12 21Z"></path>' +
+      '<circle cx="12" cy="10.8" r="2.5"></circle>' +
+      '</svg>';
+
     const label = document.createElement('span');
     label.className = 'search-result__label';
     label.textContent = place.label;
 
     const detail = document.createElement('small');
     detail.textContent = place.detail;
-    button.append(label, detail);
+    button.append(icon, label, detail);
     button.addEventListener('click', () => selectSearchPlace(index));
 
     item.append(button);
