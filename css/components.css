@@ -603,6 +603,28 @@
   line-height: 1.45;
 }
 
+.mine-box .btn {
+  margin-top: 12px;
+}
+
+.delete-box {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1.5px solid #c2343a;
+  border-radius: 10px;
+  background: #fff5f5;
+  color: var(--ink);
+}
+
+.delete-box p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.delete-box .form-actions {
+  margin-top: 10px;
+}
+
 .mine-box p {
   margin: 4px 0 0;
   color: var(--ink-soft);

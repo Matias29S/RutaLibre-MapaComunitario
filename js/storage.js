@@ -73,6 +73,20 @@ export function loadReports() {
  * Guarda todos los reportes. Devuelve un resultado para poder avisar
  * si el navegador se quedó sin espacio (por ejemplo, por muchas fotos).
  */
+export function deleteReport(reportId) {
+  try {
+    const raw = localStorage.getItem(KEYS.reports);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed) ? parsed : parsed?.reports;
+    if (!Array.isArray(list)) return;
+    const next = list.filter((item) => item && item.id !== reportId);
+    saveReports(next);
+  } catch {
+    // Si el contenido est? da?ado, no hay nada que borrar.
+  }
+}
+
 export function saveReports(reports) {
   try {
     localStorage.setItem(KEYS.reports, JSON.stringify({ version: 1, reports }));

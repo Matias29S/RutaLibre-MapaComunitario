@@ -195,6 +195,15 @@ export function detailHTML({ report, vote = null, comments = [], userId = '', co
       <div class="mine-box">
         <strong>Este reporte lo hiciste vos.</strong>
         <p>Las confirmaciones las hacen otras personas que lo ven en el mapa. Si la situación cambió, contalo en los comentarios.</p>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-delete-report">Borrar mi reporte</button>
+        <div id="delete-report-box" class="delete-box" hidden>
+          <p>¿Querés borrar este reporte? Se va a quitar del mapa para todas las personas. Esta acción no se puede deshacer.</p>
+          <div class="form-actions">
+            <button type="button" class="btn btn-error btn-sm" id="btn-confirm-delete">Sí, borrarlo</button>
+            <button type="button" class="btn btn-link btn-sm" id="btn-cancel-delete">Cancelar</button>
+          </div>
+          <p id="delete-report-error" class="field-error" role="alert" hidden></p>
+        </div>
       </div>`;
   } else if (vote) {
     actionBlock = `

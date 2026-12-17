@@ -94,7 +94,7 @@ Si Supabase no responde, la app avisa y vuelve automáticamente a la demo local 
 
 ### Controles del mapa
 
-Arriba queda solo la barra de búsqueda. Abajo a la izquierda están **Reportes** (con la cantidad visible) y **Filtros**. Al tocar **Reportes** se abre una lista con dos pestañas: **Todos** y **Mis reportes**; al elegir uno de los tuyos se abre directamente su detalle. El punto azul sigue tu posición sin que tengas que tocar nada. El botón redondo vuelve al lugar donde estás si te alejaste; si querés ahorrar batería, podés pausar el seguimiento desde **Mi perfil**.
+Arriba queda solo la barra de b?squeda. Abajo a la izquierda est?n **Reportes** (con la cantidad visible) y **Filtros**. Al tocar **Reportes** se abre una lista con dos pesta?as: **Todos** y **Mis reportes**; al elegir uno de los tuyos se abre directamente su detalle. El punto azul actualiza tu posici?n en el mapa sin mover la c?mara todo el tiempo. El bot?n redondo centra el mapa en tu ubicaci?n cuando lo toc?s.
 
 ### Ubicación en tiempo real
 
@@ -102,7 +102,7 @@ Al abrir la app con el permiso concedido, el mapa se centra en tu ubicación y q
 
 ### Búsqueda de lugares
 
-La barra de búsqueda queda siempre visible arriba, separada de los demás controles. Escribí una calle, un número o un lugar: aparecen sugerencias desde las 3 letras. También podés apretar `Enter` o la flecha para buscar, y el botón de la X borra lo escrito. Los resultados vienen de [Nominatim](https://nominatim.org/) (OpenStreetMap) y se muestran como botones grandes: al elegir uno, el mapa se centra ahí y deja una marca azul temporal. No hace falta iniciar sesión ni compartir la ubicación para usar esta búsqueda.
+La barra de búsqueda queda siempre visible arriba, separada de los demás controles. Escribí una calle, un número o un lugar: aparecen sugerencias desde las 3 letras. Tambi?n pod?s apretar `Enter` para buscar, y el botón de la X borra lo escrito. Los resultados vienen de [Nominatim](https://nominatim.org/) (OpenStreetMap) y se muestran como botones grandes: al elegir uno, el mapa se centra ahí y deja una marca simple del color de Ruta Libre. No hace falta iniciar sesión ni compartir la ubicación para usar esta búsqueda.
 
 No se usa el buscador de Google Maps porque sus APIs requieren clave, facturación y condiciones de uso propietarias. Como alternativas futuras se podrían agregar búsqueda por barrio o categoría (“rampas cerca de…”), lugares guardados e indicaciones para llegar al reporte.
 
@@ -114,13 +114,18 @@ No se usa el buscador de Google Maps porque sus APIs requieren clave, facturaci�
 - Con **más de 3 avisos** de personas distintas: el comentario se elimina y el reporte queda oculto del mapa y de la lista. No es una revisión oficial: es una regla automática de convivencia.
 - Para frenar publicaciones masivas, el servidor permite como máximo 1 reporte cada 90 segundos y 8 reportes por día por dispositivo; y 1 comentario cada 20 segundos y 20 comentarios por día por dispositivo. La app muestra un aviso antes de enviar si se intenta demasiado rápido.
 
+### Pin de b?squeda
+
+Al elegir un resultado de b?squeda, el mapa muestra un pin simple del color de Ruta Libre.
+
 ### L?mite de distancia para reportar
 
 Para evitar reportes falsos, solo se puede marcar un reporte cerca de la ubicaci?n actual del dispositivo (hasta 1,5 km). Si la ubicaci?n no est? activa, la app pide activarla antes de guardar el reporte.
 
 ### Mis reportes
 
-El botón **Mis reportes** de la barra superior filtra la lista y los marcadores para mostrar solo los reportes creados con el identificador guardado en ese dispositivo. Si no hay ninguno, el aviso ofrece crear el primero. Si se borran los datos del navegador, ese identificador cambia y los reportes anteriores ya no aparecerán como propios.
+En **Reportes ? Mis reportes** ves solo los reportes creados desde tu dispositivo. Al abrir uno de tus reportes, pod?s **borrarlo**; esa opci?n quita el reporte del mapa para todas las personas y no se puede deshacer. Nadie m?s puede borrar tus reportes.
+
 
 ## Datos y privacidad
 
@@ -134,7 +139,7 @@ Esta versión es una demostración funcional sin cuentas de usuario:
 - Cada dispositivo tiene un identificador aleatorio que no se muestra en ninguna pantalla. Se guarda junto al reporte para que quien lo creó no pueda confirmarlo y para alimentar **Mis reportes**, y junto a cada comentario para marcar “Vos” cuando corresponde.
 - Los comentarios son públicos, no se pueden editar y se muestran sin nombre: solo “Alguien de la comunidad” o “Vos”. Cualquier otra persona puede reportarlos; con más de 3 avisos se eliminan automáticamente.
 - Sin cuentas, la identificación es un valor guardado en el navegador. Es una regla de convivencia, no una barrera de seguridad estricta: alguien con conocimientos técnicos podría falsearla. Si alguien borra los datos del navegador puede volver a votar; es una limitación aceptada para esta demo.
-- Las reglas de Supabase permiten crear reportes nuevos, pero no modificarlos ni borrarlos desde el cliente. Cambiar el estado o sumar confirmaciones solo se puede hacer mediante la función `cast_vote`, que rechaza la respuesta de la persona autora del reporte.
+- Las reglas de Supabase permiten crear reportes nuevos y borrar solo los propios mediante la funci?n `delete_own_report`. Nadie puede modificar reportes desde el cliente. Cambiar el estado o sumar confirmaciones solo se puede hacer mediante la funci?n `cast_vote`, que rechaza la respuesta de la persona autora del reporte.
 - Los avisos de moderación se envían a las funciones `flag_comment` y `flag_report`. El cliente no puede ocultar reportes de otras personas: lo hace el servidor al superar el umbral.
 - Al ser un sitio público con moderación automática y sin revisión humana, no debe usarse con información sensible ni como certificación oficial de accesibilidad.
 

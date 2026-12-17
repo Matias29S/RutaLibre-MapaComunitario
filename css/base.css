@@ -267,6 +267,17 @@ img {
   border-radius: 10px;
 }
 
+.btn-error {
+  border-color: #c2343a;
+  background: #c2343a;
+  color: #fff;
+}
+
+.btn-error:hover:not(:disabled) {
+  background: #a5272c;
+  color: #fff;
+}
+
 .btn-sm {
   min-height: 44px;
   padding: 8px 14px;

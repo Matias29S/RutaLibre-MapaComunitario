@@ -624,17 +624,21 @@
   box-shadow: 0 0 0 5px rgba(11, 107, 91, 0.22), 0 4px 14px rgba(16, 42, 38, 0.4);
 }
 
-.map-pin--search {
-  --pin-color: var(--blue);
-  width: 48px;
-  height: 48px;
-  border-width: 4px;
-  box-shadow: 0 0 0 5px rgba(29, 111, 242, 0.2), 0 4px 14px rgba(16, 42, 38, 0.4);
+.search-marker {
+  color: var(--primary-strong);
 }
 
-.map-pin--search .map-pin__icon {
-  color: #fff;
-  font-size: 26px;
+.search-pin {
+  display: grid;
+  width: 32px;
+  height: 40px;
+  place-items: center;
+  filter: drop-shadow(0 3px 7px rgba(16, 42, 38, 0.3));
+}
+
+.search-pin svg {
+  width: 32px;
+  height: 40px;
 }
 
 .map-pin--faded {

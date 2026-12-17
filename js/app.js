@@ -6,6 +6,7 @@ import {
   castSharedVote,
   createSharedComment,
   createSharedReport,
+  deleteSharedReport,
   fetchComments,
   fetchReports,
   fetchUserVotes,
@@ -14,6 +15,7 @@ import {
 } from './api.js';
 import {
   getUserId,
+  deleteReport,
   loadComments,
   loadFlags,
   loadProfile,
@@ -1782,6 +1784,18 @@ function bindDetail(report) {
     .querySelector('#comment-form')
     ?.addEventListener('submit', (event) => submitComment(event, report.id));
 
+  body.querySelector('#btn-delete-report')?.addEventListener('click', () => {
+    const box = body.querySelector('#delete-report-box');
+    if (!box) return;
+    box.hidden = !box.hidden;
+    if (!box.hidden) box.querySelector('#btn-confirm-delete')?.focus();
+  });
+  body.querySelector('#btn-cancel-delete')?.addEventListener('click', () => {
+    const box = body.querySelector('#delete-report-box');
+    if (box) box.hidden = true;
+  });
+  body.querySelector('#btn-confirm-delete')?.addEventListener('click', () => deleteOwnReport(report.id));
+
   body.querySelector('#btn-flag-report')?.addEventListener('click', () => {
     const box = body.querySelector('#report-flag-box');
     if (!box) return;
@@ -1957,6 +1971,51 @@ async function submitCommentFlag(reportId, commentId, reason, box) {
   const report = state.reports.find((item) => item.id === reportId);
   if (report) refreshDetail(report);
   showToast('Gracias. El comentario se ocultó en este dispositivo.');
+}
+
+async function deleteOwnReport(reportId) {
+  const report = state.reports.find((item) => item.id === reportId);
+  if (!report || !isMyReport(report)) return;
+
+  const button = document.getElementById('btn-confirm-delete');
+  const error = document.getElementById('delete-report-error');
+  setButtonBusy(button, true, 'Borrando?');
+  if (error) { error.hidden = true; error.textContent = ''; }
+
+  try {
+    if (SHARED) {
+      await deleteSharedReport(reportId, state.userId);
+    } else {
+      deleteReport(reportId);
+    }
+
+    state.reports = state.reports.filter((item) => item.id !== reportId);
+    delete state.votes[reportId];
+    delete state.comments[reportId];
+    delete state.reportFlags[reportId];
+    if (!SHARED) saveVotes(state.votes);
+    if (!SHARED) saveComments(state.comments);
+    mapController?.clearSearchLocation();
+    render();
+    sheet.close();
+    showMapNotice({
+      text: 'Tu reporte fue borrado.',
+      primaryLabel: 'Entendido',
+      onPrimary: hideMapNotice,
+      variant: 'info'
+    });
+    announce('Tu reporte fue borrado.');
+  } catch (err) {
+    if (error) {
+      error.textContent =
+        SHARED && String(err?.message || '').includes('configuraci?n')
+          ? 'No se pudo borrar. Revis? tu conexi?n e intent? de nuevo.'
+          : 'No se pudo borrar el reporte. Intent? de nuevo.';
+      error.hidden = false;
+      error.focus();
+    }
+    setButtonBusy(button, false);
+  }
 }
 
 async function submitReportFlag(reportId) {

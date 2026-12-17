@@ -175,11 +175,17 @@ export function createMapController({ container, onSelectReport, onMapClick, onT
 
     searchMarker = L.marker([location.lat, location.lng], {
       icon: L.divIcon({
-        className: 'rutalibre-marker',
-        html: '<div class="map-pin map-pin--search"><span class="map-pin__icon" aria-hidden="true">⌖</span></div>',
-        iconSize: [48, 58],
-        iconAnchor: [24, 56],
-        tooltipAnchor: [0, -46]
+        className: 'rutalibre-marker search-marker',
+        html:
+          '<div class="search-pin" aria-hidden="true">' +
+          '<svg viewBox="0 0 32 40" fill="none">' +
+          '<path d="M16 38s14-12.8 14-23A14 14 0 0 0 2 15c0 10.2 14 23 14 23Z" fill="currentColor" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>' +
+          '<circle cx="16" cy="15" r="5" fill="#fff"/>' +
+          '</svg>' +
+          '</div>',
+        iconSize: [32, 40],
+        iconAnchor: [16, 38],
+        tooltipAnchor: [0, -34]
       }),
       keyboard: true,
       zIndexOffset: 850

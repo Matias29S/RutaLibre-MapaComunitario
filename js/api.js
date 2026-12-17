@@ -17,6 +17,7 @@ const COMMENTS_URL = `${API}/rest/v1/comments`;
 const VOTE_RPC_URL = `${API}/rest/v1/rpc/cast_vote`;
 const FLAG_COMMENT_RPC_URL = `${API}/rest/v1/rpc/flag_comment`;
 const FLAG_REPORT_RPC_URL = `${API}/rest/v1/rpc/flag_report`;
+const DELETE_REPORT_RPC_URL = `${API}/rest/v1/rpc/delete_own_report`;
 
 const MAX_PHOTO_LENGTH = 700000;
 const LEGACY_JWT_KEY = SUPABASE_ANON_KEY.startsWith('eyJ');
@@ -170,6 +171,13 @@ export async function flagSharedReport(reportId, userId, reason) {
       p_user_id: userId,
       p_reason: reason
     })
+  });
+}
+
+export async function deleteSharedReport(reportId, userId) {
+  return request(DELETE_REPORT_RPC_URL, {
+    method: 'POST',
+    body: JSON.stringify({ p_report_id: reportId, p_user_id: userId })
   });
 }
 

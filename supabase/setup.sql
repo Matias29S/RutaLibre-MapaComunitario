@@ -422,53 +422,39 @@ create trigger comments_rate_limit
 before insert on public.comments
 for each row execute function public.enforce_comment_rate_limit();
 
--- ---------- Reportes de ejemplo (opcional) ----------
--- Se insertan una sola vez. Las fechas son relativas al momento de ejecutar
--- este archivo, para que el mapa se vea actualizado.
+-- ---------- Borrar el propio reporte ----------
+-- La persona que cre? un reporte puede quitarlo del mapa. Nadie m?s puede
+-- borrarlo; los votos, comentarios y avisos asociados se borran en cascada.
 
-insert into public.reports
-  (id, category_id, lat, lng, status, confirms, comment, created_at, last_activity_at, source)
-values
-  ('seed-1', 'vereda-rota', -34.6089, -58.3842, 'confirmado', 6,
-   'Las baldosas están levantadas frente a la parada del colectivo. La silla pasa con mucha dificultad.',
-   now() - interval '5 days', now() - interval '5 days', 'demo'),
-  ('seed-2', 'rampa-bloqueada', -34.6073, -58.3812, 'confirmado', 4,
-   'Un auto quedó estacionado sobre la rampa de la esquina. No se puede bajar con silla de ruedas.',
-   now() - interval '2 days', now() - interval '2 days', 'demo'),
-  ('seed-3', 'rampa-deteriorada', -34.6106, -58.3868, 'pendiente', 1,
-   'La rampa tiene un pozo en la unión con la vereda. Conviene pasar despacio.',
-   now() - interval '9 days', now() - interval '9 days', 'demo'),
-  ('seed-4', 'ascensor', -34.6058, -58.3790, 'confirmado', 3,
-   'El ascensor de la estación está fuera de servicio desde ayer. No hay aviso en la entrada.',
-   now() - interval '1 day', now() - interval '1 day', 'demo'),
-  ('seed-5', 'escaleras', -34.6121, -58.3831, 'pendiente', 1,
-   'Para entrar al centro cultural solo hay escaleras. No encontré una entrada alternativa.',
-   now() - interval '14 days', now() - interval '14 days', 'demo'),
-  ('seed-6', 'obstaculos', -34.6097, -58.3769, 'actualizado', 2,
-   'Un puesto de diarios ocupa casi toda la vereda. Queda un paso muy angosto al costado.',
-   now() - interval '4 days', now() - interval '4 days', 'demo'),
-  ('seed-7', 'cruce', -34.6064, -58.3877, 'confirmado', 5,
-   'El semáforo no tiene rampa y el tiempo de cruce es muy corto para una persona mayor.',
-   now() - interval '8 days', now() - interval '8 days', 'demo'),
-  ('seed-8', 'superficie', -34.6133, -58.3760, 'pendiente', 1,
-   'Hay adoquines sueltos y un pozo en la calle. El carro de compras se traba.',
-   now() - interval '11 days', now() - interval '11 days', 'demo'),
-  ('seed-9', 'vereda-rota', -34.6045, -58.3844, 'desactualizado', 2,
-   'Las raíces de un árbol levantaron varias baldosas. Hace tiempo que nadie confirma si sigue igual.',
-   now() - interval '70 days', now() - interval '70 days', 'demo'),
-  ('seed-10', 'rampa-bloqueada', -34.6114, -58.3898, 'solucionado', 3,
-   'Un contenedor bloqueaba la rampa. Ya lo retiraron y ahora se puede pasar.',
-   now() - interval '40 days', now() - interval '40 days', 'demo'),
-  ('seed-11', 'sin-rampa', -34.6002, -58.3788, 'confirmado', 4,
-   'El acceso a la plaza tiene un escalón alto. No hay rampa ni acceso alternativo.',
-   now() - interval '6 days', now() - interval '6 days', 'demo'),
-  ('seed-12', 'otro', -34.6150, -58.3820, 'pendiente', 1,
-   'Hay una obra en la vereda sin vallado ni señalización. Se camina por la calle.',
-   now() - interval '3 days', now() - interval '3 days', 'demo'),
-  ('seed-13', 'rampa-deteriorada', -34.6027, -58.3869, 'confirmado', 3,
-   'La rampa está partida en el borde. Con bastón es fácil tropezar.',
-   now() - interval '21 days', now() - interval '21 days', 'demo'),
-  ('seed-14', 'vereda-rota', -34.6172, -58.3880, 'solucionado', 2,
-   'La vereda estaba rota en toda la cuadra. El municipio la reparó la semana pasada.',
-   now() - interval '30 days', now() - interval '30 days', 'demo')
-on conflict (id) do nothing;
+create or replace function public.delete_own_report(
+  p_report_id text,
+  p_user_id text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $fn$
+declare
+  v_report public.reports;
+begin
+  if p_user_id is null or p_user_id !~ '^[A-Za-z0-9_-]{4,80}$' then
+    raise exception 'Identificador de usuario inv?lido.';
+  end if;
+
+  select * into v_report from public.reports where id = p_report_id;
+  if v_report.id is null then
+    return jsonb_build_object('ok', true, 'alreadyGone', true);
+  end if;
+
+  if v_report.created_by = '' or v_report.created_by <> p_user_id then
+    raise exception 'Solo pod?s borrar tus propios reportes.';
+  end if;
+
+  delete from public.reports where id = p_report_id;
+  return jsonb_build_object('ok', true, 'deleted', true);
+end;
+$fn$;
+
+revoke all on function public.delete_own_report(text, text) from public;
+grant execute on function public.delete_own_report(text, text) to anon, authenticated;
