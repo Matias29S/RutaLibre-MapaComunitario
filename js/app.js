@@ -923,19 +923,11 @@ function locateUser() {
     return;
   }
 
-  if (state.lastUserPosition) {
-    mapController.showUserLocation(
-      state.lastUserPosition.latlng,
-      state.lastUserPosition.accuracy,
-      { immediate: true, recenter: true }
-    );
-    if (!state.locationWatchActive) startLocationWatch();
-    announce('Mapa centrado en tu ubicaci?n.');
-    return;
-  }
-
+  // Cada toque pide una posici?n nueva al dispositivo: si el punto estaba
+  // desubicado o era viejo, se corrige y el mapa vuelve a centrarse.
   requestUserLocation({
     button: els.locate,
+    maximumAge: 0,
     onSuccess: (position) => {
       rememberUserPosition(position);
       mapController.showUserLocation(
@@ -943,8 +935,9 @@ function locateUser() {
         state.lastUserPosition.accuracy,
         { immediate: true, recenter: true }
       );
-      startLocationWatch();
-      announce('Mapa centrado en tu ubicaci?n.');
+      if (!state.locationWatchActive) startLocationWatch();
+      showToast('Ubicaci?n actualizada.');
+      announce('Ubicaci?n actualizada y mapa centrado en tu posici?n.');
     },
     onError: (message) => showToast(message, 'error')
   });
@@ -997,13 +990,9 @@ function updateLocationButton() {
   els.locate.setAttribute('aria-pressed', String(state.locationWatchActive));
   els.locate.setAttribute(
     'aria-label',
-    state.locationWatchActive
-      ? 'Ir a mi ubicaci?n. El seguimiento est? activo'
-      : 'Mostrar mi ubicaci?n en el mapa'
+    'Actualizar mi ubicaci?n y centrar el mapa'
   );
-  els.locate.title = state.locationWatchActive
-    ? 'Seguimiento activo. Toc? para centrar tu ubicaci?n.'
-    : 'Mostrar mi ubicaci?n';
+  els.locate.title = 'Toc? para obtener tu posici?n actual y centrar el mapa.';
   els.locate.classList.toggle('is-live', state.locationWatchActive);
 }
 
@@ -1087,7 +1076,7 @@ function validateReportDistance(latlng) {
   return '';
 }
 
-function requestUserLocation({ button, onSuccess, onError }) {
+function requestUserLocation({ button, onSuccess, onError, maximumAge = 60000 }) {
   if (!navigator.geolocation) {
     onError('Este navegador no permite obtener tu ubicación. Podés marcar el lugar en el mapa.');
     return;
@@ -1103,7 +1092,7 @@ function requestUserLocation({ button, onSuccess, onError }) {
       setButtonBusy(button, false);
       onError(geolocationMessage(error));
     },
-    { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+    { enableHighAccuracy: true, timeout: 12000, maximumAge }
   );
 }
 

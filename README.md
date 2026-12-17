@@ -94,7 +94,7 @@ Si Supabase no responde, la app avisa y vuelve automáticamente a la demo local 
 
 ### Controles del mapa
 
-Arriba queda solo la barra de b?squeda. Abajo a la izquierda est?n **Reportes** (con la cantidad visible) y **Filtros**. Al tocar **Reportes** se abre una lista con dos pesta?as: **Todos** y **Mis reportes**; al elegir uno de los tuyos se abre directamente su detalle. El punto azul actualiza tu posici?n en el mapa sin mover la c?mara todo el tiempo. El bot?n redondo centra el mapa en tu ubicaci?n cuando lo toc?s.
+Arriba queda solo la barra de b?squeda. Abajo a la izquierda est?n **Reportes** (con la cantidad visible) y **Filtros**. Al tocar **Reportes** se abre una lista con dos pesta?as: **Todos** y **Mis reportes**; al elegir uno de los tuyos se abre directamente su detalle. El punto azul actualiza tu posici?n en el mapa sin mover la c?mara todo el tiempo. El bot?n redondo pide una posici?n nueva cada vez que lo toc?s, corrige el punto azul y centra el mapa en tu ubicaci?n.
 
 ### Ubicación en tiempo real
 
