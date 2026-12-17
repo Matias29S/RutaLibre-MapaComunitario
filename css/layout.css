@@ -1005,10 +1005,10 @@
   }
 
   .map-topbar {
-    top: 10px;
-    right: 10px;
-    left: 10px;
-    gap: 7px;
+    top: 8px;
+    right: 8px;
+    left: 8px;
+    gap: 6px;
   }
 
   .segmented {
@@ -1023,11 +1023,11 @@
   }
 
   .map-notice {
-    top: 86px;
+    top: 76px;
     align-items: flex-start;
     flex-direction: column;
     gap: 8px;
-    width: calc(100% - 24px);
+    width: calc(100% - 20px);
     padding: 12px 14px;
   }
 
@@ -1040,27 +1040,35 @@
   }
 
   .map-side {
-    right: 12px;
-    bottom: 84px;
+    right: 10px;
+    bottom: 132px;
+    gap: 8px;
   }
 
   .fab {
-    right: 12px;
-    bottom: 14px;
-    min-height: 56px;
-    padding: 0 18px;
-    font-size: 0.96rem;
+    right: 10px;
+    bottom: 10px;
+    min-height: 52px;
+    padding: 0 16px;
+    font-size: 0.94rem;
   }
 
   .map-bottom-left {
-    bottom: 12px;
-    left: 12px;
+    bottom: 10px;
+    left: 10px;
+    right: 130px;
+    gap: 6px;
+  }
+
+  .bottom-controls {
+    gap: 6px;
   }
 
   .map-pill {
-    min-height: 44px;
-    padding: 0 12px;
-    font-size: 0.86rem;
+    min-height: 42px;
+    padding: 0 11px;
+    font-size: 0.84rem;
+    gap: 6px;
   }
 
   .onboarding__panel {

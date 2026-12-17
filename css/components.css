@@ -1205,3 +1205,21 @@
 .comment--flagged {
   opacity: 0.75;
 }
+
+@media (max-width: 640px) {
+  .search-panel {
+    padding: 8px 10px 6px;
+    border-radius: 14px;
+  }
+  .search-form {
+    padding: 3px 4px 3px 10px;
+    gap: 4px;
+  }
+  .search-status {
+    margin: 6px 4px 0;
+    font-size: 0.8rem;
+  }
+  .search-results {
+    max-height: 220px;
+  }
+}
