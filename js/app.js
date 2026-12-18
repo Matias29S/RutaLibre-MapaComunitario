@@ -230,7 +230,7 @@ async function loadSharedReports({ initial = false } = {}) {
       showSharedErrorNotice();
     } else {
       showToast(
-        error?.message || 'No pudimos actualizar los reportes compartidos.',
+        'No pudimos actualizar los reportes.',
         'error'
       );
     }
@@ -270,7 +270,7 @@ async function refreshSharedReports() {
       state.votes = votes;
       state.sharedOnline = true;
       updateSyncStatus();
-      if (els.noticeText.textContent.startsWith('No pudimos conectar con los reportes compartidos')) {
+      if (els.noticeText.textContent.startsWith('No pudimos conectar')) {
         hideMapNotice();
       }
       showToast('Volvimos a conectar con la comunidad.', 'info');
@@ -329,14 +329,14 @@ function handleBrowserOffline() {
   state.sharedOnline = false;
   updateSyncStatus();
   showToast(
-    'Sin conexión. Los reportes compartidos no se actualizarán hasta que vuelvas a internet.',
+    'Sin conexión. Los reportes no se van a actualizar.',
     'error'
   );
 }
 
 function showSharedErrorNotice() {
   showMapNotice({
-    text: 'No pudimos conectar con los reportes compartidos. Estás viendo la demo local.',
+    text: 'No pudimos conectar. Estás en modo local.',
     primaryLabel: 'Reintentar',
     onPrimary: retrySharedMode,
     variant: 'info'
@@ -345,7 +345,7 @@ function showSharedErrorNotice() {
 
 function showEmptySharedNotice() {
   showMapNotice({
-    text: 'Todavía no hay reportes en la comunidad. Podés crear el primero.',
+    text: 'Todavía no hay reportes. Podés crear el primero.',
     primaryLabel: 'Reportar',
     onPrimary: () => {
       hideMapNotice();
@@ -602,8 +602,8 @@ async function performPlaceSearch(query, { automatic = false } = {}) {
     if (results.length) {
       setSearchStatus(
         automatic
-          ? `Sugerencias de OpenStreetMap. Elegí un lugar para centrar el mapa.`
-          : `Elegí uno de los ${results.length} lugares encontrados. Datos de OpenStreetMap.`
+          ? `Sugerencias de OpenStreetMap. Eleg? un lugar de la lista.`
+          : `Elegí un lugar de la lista.`
       );
       if (!automatic) els.searchResults?.querySelector('button')?.focus();
     } else if (!automatic) {
@@ -737,7 +737,7 @@ function render({ manageNotice = true } = {}) {
   } else if (!visible.length) {
     if (state.filters.mine && !activeReports().some(isMyReport)) {
       showMapNotice({
-        text: 'Todavía no creaste reportes. Cuando hagas uno, vas a poder verlo acá.',
+        text: 'Todavía no creaste reportes.',
         primaryLabel: 'Crear reporte',
         onPrimary: () => {
           hideMapNotice();
@@ -907,7 +907,7 @@ function chooseLocation(latlng) {
   mapController?.setDraftLocation(state.draft.location);
   setPickMode(false);
   openReportSheet('input[name="report-category"]');
-  announce('Ubicaci?n marcada. Ahora eleg? el tipo de problema.');
+  announce('Ubicaci?n marcada.');
 }
 
 /* ---------- Ubicación del usuario ---------- */
@@ -1218,10 +1218,7 @@ function bindProfileForm() {
       } else {
         startLocationWatch({ follow: true });
         if (!state.locationWatchActive) {
-          showToast(
-            'No pudimos activar el seguimiento. Revisá los permisos del navegador.',
-            'error'
-          );
+          showToast('No pudimos activar el seguimiento. Revisá los permisos.', 'error');
         }
         announce(
           state.locationWatchActive
@@ -1516,7 +1513,7 @@ function bindLocationControls() {
         mapController?.setDraftLocation(location);
         updateLocationBox();
         if (!state.locationWatchActive) startLocationWatch();
-        announce('Ubicaci?n marcada. Ahora eleg? el tipo de problema.');
+        announce('Ubicaci?n marcada.');
         requestAnimationFrame(() => {
           document.querySelector('input[name="report-category"]')?.focus();
         });

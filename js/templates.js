@@ -194,7 +194,7 @@ export function detailHTML({ report, vote = null, comments = [], userId = '', co
     actionBlock = `
       <div class="mine-box">
         <strong>Este reporte lo hiciste vos.</strong>
-        <p>Las confirmaciones las hacen otras personas que lo ven en el mapa. Si la situación cambió, contalo en los comentarios.</p>
+        <p>Otras personas pueden confirmarlo. Si cambió, contalo en un comentario.</p>
         <button type="button" class="btn btn-secondary btn-sm" id="btn-delete-report">Borrar mi reporte</button>
         <div id="delete-report-box" class="delete-box" hidden>
           <p>¿Querés borrar este reporte? Se va a quitar del mapa para todas las personas. Esta acción no se puede deshacer.</p>
@@ -215,7 +215,7 @@ export function detailHTML({ report, vote = null, comments = [], userId = '', co
     actionBlock = `
       <div class="verify">
         <h3>¿La situación sigue igual?</h3>
-        <p class="hint">Tu respuesta ayuda a mantener el mapa actualizado.</p>
+        <p class="hint">Tu respuesta ayuda a mantener el mapa al día.</p>
         <div class="verify-actions">
           <button type="button" class="btn btn-primary" data-vote="confirmar">Sí, sigue igual</button>
           <button type="button" class="btn btn-secondary btn-green" data-vote="solucionado">Ya está solucionado</button>
@@ -240,7 +240,7 @@ export function detailHTML({ report, vote = null, comments = [], userId = '', co
           <label class="flag-option"><input type="radio" name="report-flag-reason" value="duplicado"> Está duplicado o no corresponde</label>
           <label class="flag-option"><input type="radio" name="report-flag-reason" value="otro"> Otro motivo</label>
         </div>
-        <p class="hint">Si más de 3 personas lo avisan, el reporte se oculta del mapa.</p>
+        <p class="hint">Con más de 3 avisos se oculta.</p>
         <p id="report-flag-error" class="field-error" role="alert" hidden></p>
         <div class="form-actions">
           <button type="button" class="btn btn-secondary btn-sm" id="btn-submit-report-flag">Enviar aviso</button>
@@ -282,7 +282,7 @@ export function detailHTML({ report, vote = null, comments = [], userId = '', co
     ${commentsSectionHTML(comments, userId, commentFlags)}
 
     <p class="disclaimer">
-      Las confirmaciones y los comentarios son aportes de la comunidad y no representan una certificación técnica oficial.
+      Las confirmaciones y comentarios son de la comunidad, no certificación oficial.
     </p>
 
     <div class="sheet-footer">
@@ -327,7 +327,7 @@ function commentsSectionHTML(comments, userId, commentFlags = {}) {
         <label for="comment-body">Agregar un comentario</label>
         <textarea id="comment-body" name="comment" maxlength="280" rows="2"
           placeholder="Ej.: Pasé hoy y la rampa sigue bloqueada."></textarea>
-        <p class="hint">Se publica sin tu nombre. No incluyas datos personales. Los comentarios con más de 3 avisos se ocultan.</p>
+        <p class="hint">Se publica sin tu nombre. Con más de 3 avisos se oculta.</p>
         <p id="comment-error" class="field-error" role="alert" hidden></p>
         <button type="submit" class="btn btn-secondary" id="btn-submit-comment">Publicar comentario</button>
       </form>
