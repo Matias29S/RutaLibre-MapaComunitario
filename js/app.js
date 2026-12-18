@@ -64,6 +64,7 @@ const els = {
   noticeAction: document.getElementById('map-notice-action'),
   noticeCancel: document.getElementById('map-notice-cancel'),
   profileButton: document.getElementById('btn-profile'),
+  themeButton: document.getElementById('btn-theme'),
   filtersButton: document.getElementById('btn-filters'),
   filtersDot: document.getElementById('filters-dot'),
   searchButton: document.getElementById('btn-search-place'),
@@ -152,6 +153,7 @@ let firstRender = true;
 let initialLocationRequested = false;
 
 const LOCATION_HINT_KEY = 'rutalibre.v1.locationHint';
+const THEME_KEY = 'rutalibre.v1.theme';
 const MAX_REPORT_DISTANCE_M = 1500;
 
 /* ---------- Reportes compartidos ---------- */
@@ -358,6 +360,7 @@ function showEmptySharedNotice() {
 /* ---------- Inicio ---------- */
 
 function init() {
+  applySavedTheme();
   renderOnboardingOptions();
   setupOnboarding();
   setupStaticEvents();
@@ -379,6 +382,7 @@ function init() {
 }
 
 function setupStaticEvents() {
+  els.themeButton?.addEventListener('click', toggleTheme);
   els.profileButton.addEventListener('click', () => {
     if (!state.profile) {
       showOnboarding();
@@ -710,6 +714,27 @@ function getVisibleReports() {
     });
 }
 
+let pendingSharedReportId = new URLSearchParams(window.location.search).get('reporte');
+
+function openSharedReportFromUrl() {
+  if (!pendingSharedReportId) return;
+  const report = state.reports.find((item) => item.id === pendingSharedReportId);
+  if (!report) {
+    // Si todav?a est? cargando, esperamos; si ya carg? y no existe, soltamos.
+    if (!state.loadingRemote) pendingSharedReportId = null;
+    return;
+  }
+  pendingSharedReportId = null;
+  // Mostrar todos para asegurar que el pin sea visible.
+  state.filters.mine = false;
+  state.filters.status = 'todos';
+  state.filters.categories = new Set(ALL_CATEGORY_IDS);
+  state.filters.mode = 'all';
+  render({ manageNotice: false });
+  mapController?.panToReport(report);
+  openDetail(report.id);
+}
+
 function render({ manageNotice = true } = {}) {
   const visible = getVisibleReports();
   state.visibleReports = visible;
@@ -756,6 +781,8 @@ function render({ manageNotice = true } = {}) {
   } else {
     hideMapNotice();
   }
+
+  openSharedReportFromUrl();
 }
 
 function updateQuickButtons() {
@@ -1715,6 +1742,66 @@ function hideFormError() {
   error.textContent = '';
 }
 
+/* ---------- Tema y compartir ---------- */
+
+function applySavedTheme() {
+  let theme = 'light';
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === 'dark' || saved === 'light') theme = saved;
+  } catch {}
+  setTheme(theme, false);
+}
+
+function toggleTheme() {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  setTheme(next, true);
+}
+
+function setTheme(theme, persist) {
+  document.documentElement.dataset.theme = theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#121a19' : '#0B6B5B');
+  if (els.themeButton) {
+    const dark = theme === 'dark';
+    els.themeButton.setAttribute('aria-pressed', String(dark));
+    els.themeButton.setAttribute('aria-label', dark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+    els.themeButton.title = dark ? 'Modo claro' : 'Modo oscuro';
+    const label = els.themeButton.querySelector('.btn-profile__label');
+    if (label) label.textContent = dark ? 'Claro' : 'Tema';
+  }
+  if (persist) {
+    try { localStorage.setItem(THEME_KEY, theme); } catch {}
+  }
+}
+
+async function shareReport(reportId) {
+  const report = state.reports.find((item) => item.id === reportId);
+  if (!report) return;
+  const url = new URL(window.location.href);
+  url.searchParams.set('reporte', reportId);
+  const shareUrl = url.toString();
+  const title = 'Reporte en Ruta Libre';
+  const text = 'Mir? este reporte de accesibilidad en Ruta Libre.';
+
+  try {
+    if (navigator.share) {
+      await navigator.share({ title, text, url: shareUrl });
+      showToast('Enlace listo para compartir.');
+      return;
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+  }
+
+  try {
+    await navigator.clipboard.writeText(shareUrl);
+    showToast('Enlace copiado.');
+  } catch {
+    window.prompt('Copi? este enlace:', shareUrl);
+  }
+}
+
 /* ---------- Detalle y verificación ---------- */
 
 function detailContent(report) {
@@ -1789,6 +1876,7 @@ function bindDetail(report) {
     button.addEventListener('click', () => openCommentFlagPicker(button, report.id, button.dataset.flagComment));
   });
 
+  body.querySelector('#btn-share-report')?.addEventListener('click', () => shareReport(report.id));
   body.querySelector('[data-close-detail]')?.addEventListener('click', () => sheet.close());
 }
 

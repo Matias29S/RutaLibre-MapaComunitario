@@ -56,6 +56,20 @@
   letter-spacing: 0.02em;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-theme .avatar {
+  background: var(--surface-soft);
+}
+
+[data-theme="dark"] .leaflet-tile-pane {
+  filter: brightness(0.72) contrast(1.08) saturate(0.72);
+}
+
 .btn-profile {
   display: flex;
   align-items: center;

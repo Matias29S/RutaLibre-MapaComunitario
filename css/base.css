@@ -1,3 +1,35 @@
+
+[data-theme="dark"] {
+  --bg: #121a19;
+  --bg-soft: #182220;
+  --surface: #1c2827;
+  --surface-soft: #223231;
+  --ink: #eef6f4;
+  --ink-soft: #c7d8d4;
+  --muted: #9eb3ae;
+  --line: #314544;
+  --line-strong: #45605e;
+  --primary: #3cc4a9;
+  --primary-strong: #8be3d2;
+  --primary-soft: #173a35;
+  --blue: #7cb5ff;
+  --blue-soft: #17283f;
+  --green: #5dd39a;
+  --green-soft: #163328;
+  --amber: #f2c46b;
+  --amber-soft: #3a2d12;
+  --red: #ff8a8f;
+  --red-soft: #3a1d20;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25), 0 6px 16px rgba(0, 0, 0, 0.2);
+  --shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="dark"] body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
 /* Base: colores, tipografía, controles y utilidades. */
 
 :root {

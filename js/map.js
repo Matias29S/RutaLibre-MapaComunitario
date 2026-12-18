@@ -55,7 +55,25 @@ export function createMapController({ container, onSelectReport, onMapClick, onT
     map.attributionControl.setPrefix(false);
     map.attributionControl.setPosition('bottomleft');
 
-    markersLayer = L.layerGroup().addTo(map);
+    const clusterAvailable = typeof L.markerClusterGroup === 'function';
+    markersLayer = clusterAvailable
+      ? L.markerClusterGroup({
+          showCoverageOnHover: false,
+          maxClusterRadius: 52,
+          spiderfyOnMaxZoom: true,
+          disableClusteringAtZoom: 18,
+          iconCreateFunction(cluster) {
+            const count = cluster.getChildCount();
+            const size = count < 10 ? 44 : count < 100 ? 50 : 56;
+            return L.divIcon({
+              html: '<div><span>' + count + '</span></div>',
+              className: 'marker-cluster marker-cluster-ruta',
+              iconSize: L.point(size, size)
+            });
+          }
+        })
+      : L.layerGroup();
+    markersLayer.addTo(map);
 
     map.on('click', (event) => {
       if (pickMode) onMapClick(event.latlng);

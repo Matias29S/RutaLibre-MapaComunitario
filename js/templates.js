@@ -286,7 +286,10 @@ export function detailHTML({ report, vote = null, comments = [], userId = '', co
     </p>
 
     <div class="sheet-footer">
-      <button type="button" class="btn btn-secondary btn-block" data-close-detail>Cerrar</button>
+      <div class="share-row">
+        <button type="button" class="btn btn-secondary" id="btn-share-report">Compartir reporte</button>
+        <button type="button" class="btn btn-secondary" data-close-detail>Cerrar</button>
+      </div>
     </div>`;
 }
 

@@ -1245,3 +1245,31 @@
     max-height: 220px;
   }
 }
+
+/* ---------- Cluster de reportes ---------- */
+.marker-cluster-ruta {
+  background: rgba(11, 107, 91, 0.18);
+}
+.marker-cluster-ruta div {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: 5px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 800;
+  box-shadow: 0 4px 10px rgba(16,42,38,0.25);
+}
+.marker-cluster-ruta span { line-height: 1; }
+[data-theme="dark"] .marker-cluster-ruta { background: rgba(60, 196, 169, 0.2); }
+[data-theme="dark"] .marker-cluster-ruta div { color: #102a26; }
+
+.share-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
