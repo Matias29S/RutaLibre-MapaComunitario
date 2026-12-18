@@ -1761,7 +1761,7 @@ function toggleTheme() {
 function setTheme(theme, persist) {
   document.documentElement.dataset.theme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', theme === 'dark' ? '#121a19' : '#0B6B5B');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#111111' : '#0B6B5B');
   if (els.themeButton) {
     const dark = theme === 'dark';
     els.themeButton.setAttribute('aria-pressed', String(dark));
