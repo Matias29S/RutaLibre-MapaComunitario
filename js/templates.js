@@ -47,7 +47,7 @@ export function priorityPreviewHTML(mobilityId) {
     return '<p class="hint">Con esta opción no se prioriza ningún tipo de problema en particular.</p>';
   }
   return `
-    <p class="hint">Vamos a mostrar primero estos reportes, sin ocultar los demás:</p>
+    <p class="hint">Vamos a mostrar primero estas reportes, sin ocultor los demás:</p>
     <ul class="priority-list">
       ${priority
         .map((id) => {
@@ -76,7 +76,7 @@ export function reportFormHTML(draft) {
       <div id="form-error" class="form-error" role="alert" tabindex="-1" hidden></div>
 
       <div class="field">
-        <span class="field-label">Ubicación <span class="required" aria-hidden="true">*</span></span>
+        <span class="field-label">Ubicacion <span class="required" aria-hidden="true">*</span></span>
         <div id="location-box" class="location-box ${draft.location ? 'is-set' : ''}">
           ${locationBoxHTML(draft.location)}
         </div>
@@ -84,14 +84,14 @@ export function reportFormHTML(draft) {
 
       <fieldset class="fieldset">
         <legend>¿Qué encontraste? <span class="required" aria-hidden="true">*</span></legend>
-        <p class="hint">Elegí la opción que mejor describa la situación.</p>
+        <p class="hint">Elegi la opción que mejor describa la situación.</p>
         <div id="category-grid" class="category-grid">${categories}</div>
       </fieldset>
 
       <div class="field">
         <label for="report-comment">Comentario <span class="optional">(opcional)</span></label>
         <textarea id="report-comment" name="comment" maxlength="280" rows="3"
-          placeholder="Ej.: La rampa está bloqueada por un auto.">${escapeHTML(draft.comment)}</textarea>
+          placeholder="Ej.: La rampa esta bloqueada por un auto.">${escapeHTML(draft.comment)}</textarea>
         <p class="hint">Una frase corta alcanza. No incluyas datos personales.</p>
       </div>
 
@@ -110,7 +110,7 @@ export function reportFormHTML(draft) {
         <button type="button" class="btn btn-link" id="btn-cancel-report">Cancelar</button>
       </div>
 
-      <p class="privacy-note">El reporte será visible para la comunidad y quedará pendiente de verificación.</p>
+      <p class="privacy-note">El reporte será visible para la comunidad y quedorá pendiente de verificación.</p>
     </form>`;
 }
 
@@ -120,21 +120,21 @@ export function locationBoxHTML(location) {
       <div class="location-set">
         <span class="location-check" aria-hidden="true">✓</span>
         <div>
-          <strong>Ubicación marcada</strong>
+          <strong>Ubicacion marcada</strong>
           <span>${formatCoordinates(location.lat, location.lng)}</span>
         </div>
       </div>
       <div class="location-actions">
         <button type="button" class="btn btn-secondary btn-sm" id="btn-pick-map">Cambiar en el mapa</button>
-        <button type="button" class="btn btn-link btn-sm" id="btn-use-location">Usar mi ubicación</button>
+        <button type="button" class="btn btn-link btn-sm" id="btn-use-location">Usar mi ubicacion</button>
       </div>
       <p id="location-feedback" class="field-error" role="alert" hidden></p>`;
   }
 
   return `
-    <p class="location-empty">Elegí dónde está el problema.</p>
+    <p class="location-empty">Elegi dónde está el problema.</p>
     <div class="location-actions">
-      <button type="button" class="btn btn-primary" id="btn-use-location">Usar mi ubicación</button>
+      <button type="button" class="btn btn-primary" id="btn-use-location">Usar mi ubicacion</button>
       <button type="button" class="btn btn-secondary" id="btn-pick-map">Marcar en el mapa</button>
     </div>
     <p id="location-feedback" class="field-error" role="alert" hidden></p>`;
@@ -188,7 +188,7 @@ export function detailHTML({ report, vote = null, comments = [], userId = '', co
     actionBlock = `
       <div class="solved-box">
         <strong>Este problema figura como solucionado.</strong>
-        <p>Si la barrera volvió a aparecer, podés crear un reporte nuevo o dejar un comentario.</p>
+        <p>Si la barrera volveó a aparecer, podes crear un reporte nuevo o dejar un comentario.</p>
       </div>`;
   } else if (isMine) {
     actionBlock = `
@@ -219,7 +219,7 @@ export function detailHTML({ report, vote = null, comments = [], userId = '', co
         <div class="verify-actions">
           <button type="button" class="btn btn-primary" data-vote="confirmar">Sí, sigue igual</button>
           <button type="button" class="btn btn-secondary btn-green" data-vote="solucionado">Ya está solucionado</button>
-          <button type="button" class="btn btn-link" data-vote="actualizado">La información cambió</button>
+          <button type="button" class="btn btn-link" data-vote="actualizado">La informacion cambió</button>
         </div>
       </div>`;
   }
@@ -235,12 +235,12 @@ export function detailHTML({ report, vote = null, comments = [], userId = '', co
       <div id="report-flag-box" class="flag-box" hidden>
         <h4>¿Qué pasa con este reporte?</h4>
         <div class="flag-options">
-          <label class="flag-option"><input type="radio" name="report-flag-reason" value="incorrecto"> La información no es correcta</label>
+          <label class="flag-option"><input type="radio" name="report-flag-reason" value="incorrecto"> La informacion no es correcta</label>
           <label class="flag-option"><input type="radio" name="report-flag-reason" value="spam"> Es spam o publicidad</label>
           <label class="flag-option"><input type="radio" name="report-flag-reason" value="duplicado"> Está duplicado o no corresponde</label>
           <label class="flag-option"><input type="radio" name="report-flag-reason" value="otro"> Otro motivo</label>
         </div>
-        <p class="hint">Con más de 3 avisos se oculta.</p>
+        <p class="hint">Con mas de 3 avisos se oculto.</p>
         <p id="report-flag-error" class="field-error" role="alert" hidden></p>
         <div class="form-actions">
           <button type="button" class="btn btn-secondary btn-sm" id="btn-submit-report-flag">Enviar aviso</button>
@@ -324,13 +324,13 @@ function commentsSectionHTML(comments, userId, commentFlags = {}) {
       ${
         list.length
           ? `<ul class="comment-list">${items}</ul>`
-          : '<p class="hint">Todavía no hay comentarios. Podés contar si pasaste por el lugar.</p>'
+          : '<p class="hint">Todavía no hay comentarios. Podes contar si pasaste por el lugar.</p>'
       }
       <form id="comment-form" class="comment-form">
         <label for="comment-body">Agregar un comentario</label>
         <textarea id="comment-body" name="comment" maxlength="280" rows="2"
           placeholder="Ej.: Pasé hoy y la rampa sigue bloqueada."></textarea>
-        <p class="hint">Se publica sin tu nombre. Con más de 3 avisos se oculta.</p>
+        <p class="hint">Se publica sin tu nombre. Con mas de 3 avisos se oculto.</p>
         <p id="comment-error" class="field-error" role="alert" hidden></p>
         <button type="submit" class="btn btn-secondary" id="btn-submit-comment">Publicar comentario</button>
       </form>
@@ -340,7 +340,7 @@ function commentsSectionHTML(comments, userId, commentFlags = {}) {
 function voteLabel(type) {
   if (type === 'confirmar') return 'confirmaste que sigue igual.';
   if (type === 'solucionado') return 'marcaste que está solucionado.';
-  return 'marcaste que la información cambió.';
+  return 'marcaste que la informacion cambió.';
 }
 
 export function filtersHTML({ filters, totalReports, visibleCount, mobility }) {
@@ -403,11 +403,11 @@ export function legendHTML() {
       <h3 id="legend-title">Cómo leer los colores</h3>
       <ul>
         <li><span class="legend-dot legend-dot--green" aria-hidden="true"></span><span><strong>Verde:</strong> solucionado o sin barreras.</span></li>
-        <li><span class="legend-dot legend-dot--amber" aria-hidden="true"></span><span><strong>Amarillo:</strong> dificultad parcial o información nueva.</span></li>
+        <li><span class="legend-dot legend-dot--amber" aria-hidden="true"></span><span><strong>Amarillo:</strong> dificultad parcial o informacion nueva.</span></li>
         <li><span class="legend-dot legend-dot--red" aria-hidden="true"></span><span><strong>Rojo:</strong> obstáculo importante confirmado.</span></li>
         <li><span class="legend-dot legend-dot--gray" aria-hidden="true"></span><span><strong>Gris:</strong> pendiente o sin verificar.</span></li>
       </ul>
-      <p class="hint">Cada punto también tiene un icono y su estado se muestra con texto.</p>
+      <p class="hint">Cada punto tambien tiene un icono y su estado se muestra con texto.</p>
     </section>`;
 }
 
@@ -416,18 +416,18 @@ export function profileHTML(profile) {
     <form id="profile-form" class="stack">
       <div class="profile-note">
         <span aria-hidden="true">🔒</span>
-        <p>Estos datos quedan guardados solo en este dispositivo. No pedimos diagnósticos ni información médica.</p>
+        <p>Estas datos quedon guardados solo en este dispositivo. No pedimos diagnósticos ni informacion médica.</p>
       </div>
 
       <fieldset class="fieldset">
         <legend>Edad</legend>
-        <p class="hint">Es opcional. Podés elegir “Prefiero no decir”.</p>
+        <p class="hint">Es opcional. Podes elegir “Prefiero no decir”.</p>
         <div class="choice-grid">${ageChoicesHTML(profile.ageRange, 'profile-age')}</div>
       </fieldset>
 
       <fieldset class="fieldset">
         <legend>Discapacidad o condición de movilidad</legend>
-        <p class="hint">Es opcional. Podés elegir “Prefiero no responder”.</p>
+        <p class="hint">Es opcional. Podes elegir “Prefiero no responder”.</p>
         <div class="option-list">${mobilityChoicesHTML(profile.mobility, 'profile-mobility')}</div>
       </fieldset>
 
@@ -436,7 +436,7 @@ export function profileHTML(profile) {
       </div>
 
       <button type="button" class="btn btn-secondary" id="btn-location-toggle">
-        Pausar o activar el seguimiento de ubicación
+        Pausar o activar el seguimiento de ubicacion
       </button>
 
       <div class="sheet-footer sheet-footer--split">
@@ -451,7 +451,7 @@ export function listHTML({ reports, mobility, comments = {}, mine = false }) {
   const tabs = `
     <div class="segmented list-tabs" role="group" aria-label="Qué reportes ver">
       <button type="button" class="segmented__btn" data-list-mode="all" aria-pressed="${!mine}">Todos</button>
-      <button type="button" class="segmented__btn" data-list-mode="mine" aria-pressed="${mine}">Mis reportes</button>
+      <button type="button" class="segmented__btn" data-list-mode="mine" aria-pressed="${mine}">Mas reportes</button>
     </div>`;
 
   if (!reports.length) {

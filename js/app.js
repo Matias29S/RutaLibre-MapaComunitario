@@ -181,7 +181,7 @@ function updateSyncStatus() {
     els.syncStatusText.textContent = 'Comunidad en línea';
   } else {
     els.syncStatus.className = 'map-status map-status--offline';
-    els.syncStatusText.textContent = 'Sin conexión';
+    els.syncStatusText.textContent = 'Sin conexion';
   }
 }
 
@@ -275,14 +275,14 @@ async function refreshSharedReports() {
       if (els.noticeText.textContent.startsWith('No pudimos conectar')) {
         hideMapNotice();
       }
-      showToast('Volvimos a conectar con la comunidad.', 'info');
+      showToast('Volvemos a conectar con la comunidad.', 'info');
     }
     if (changed) render({ manageNotice: false });
   } catch {
     if (state.sharedOnline) {
       state.sharedOnline = false;
       updateSyncStatus();
-      showToast('Se perdió la conexión con los reportes compartidos.', 'error');
+      showToast('Se perdió la conexion con los reportes compartidos.', 'error');
     }
   } finally {
     state.refreshing = false;
@@ -331,14 +331,14 @@ function handleBrowserOffline() {
   state.sharedOnline = false;
   updateSyncStatus();
   showToast(
-    'Sin conexión. Los reportes no se van a actualizar.',
+    'Sin conexion. Los reportes no se van a actualizar.',
     'error'
   );
 }
 
 function showSharedErrorNotice() {
   showMapNotice({
-    text: 'No pudimos conectar. Estás en modo local.',
+    text: 'No pudimos conectar. Estas en modo local.',
     primaryLabel: 'Reintentar',
     onPrimary: retrySharedMode,
     variant: 'info'
@@ -347,7 +347,7 @@ function showSharedErrorNotice() {
 
 function showEmptySharedNotice() {
   showMapNotice({
-    text: 'Todavía no hay reportes. Podés crear el primero.',
+    text: 'Todavia no hay reportes. Podes crear el primero.',
     primaryLabel: 'Reportar',
     onPrimary: () => {
       hideMapNotice();
@@ -421,7 +421,7 @@ function setupStaticEvents() {
   els.locate.addEventListener('click', locateUser);
 }
 
-/* ---------- Búsqueda de lugares ---------- */
+/* ---------- Búsquedo de lugares ---------- */
 
 function toggleSearchPanel() {
   setSearchPanel(!state.search.open);
@@ -592,7 +592,7 @@ async function performPlaceSearch(query, { automatic = false } = {}) {
       headers: { 'Accept-Language': 'es-AR,es;q=0.9' },
       signal: controller?.signal
     });
-    if (!response.ok) throw new Error('La búsqueda no respondió correctamente.');
+    if (!response.ok) throw new Error('La búsquedo no respondió correctamente.');
 
     const rows = await response.json();
     if (controller?.signal.aborted) return;
@@ -606,8 +606,8 @@ async function performPlaceSearch(query, { automatic = false } = {}) {
     if (results.length) {
       setSearchStatus(
         automatic
-          ? `Sugerencias de OpenStreetMap. Eleg? un lugar de la lista.`
-          : `Elegí un lugar de la lista.`
+          ? 'Sugerencias de OpenStreetMap. Elegi un lugar de la lista.'
+          : `Elegi un lugar de la lista.`
       );
       if (!automatic) els.searchResults?.querySelector('button')?.focus();
     } else if (!automatic) {
@@ -621,11 +621,11 @@ async function performPlaceSearch(query, { automatic = false } = {}) {
       results: [],
       loading: false,
       controller: null,
-      error: error?.message || 'Error de búsqueda.'
+      error: error?.message || 'Error de búsquedo.'
     };
     renderSearchResults();
     if (!automatic) {
-      setSearchStatus('No pudimos buscar el lugar. Revisá tu conexión y probá de nuevo.');
+      setSearchStatus('No pudimos buscar el lugar. Revisa tu conexion y probá de nuevo.');
       announce('No pudimos buscar el lugar.');
     }
   }
@@ -644,7 +644,7 @@ function selectSearchPlace(index) {
 
 function setupMap() {
   try {
-    if (!window.L) throw new Error('Leaflet no está disponible');
+    if (!window.L) throw new Error('Leaflet no esta disponible');
     mapController = createMapController({
       container: els.map,
       onSelectReport: (id) => openDetail(id),
@@ -674,7 +674,7 @@ function showMapError() {
   els.map.innerHTML = `
     <div class="map-error" role="alert">
       <h2>No pudimos cargar el mapa</h2>
-      <p>Revisá tu conexión a internet y volvé a intentarlo. Los reportes guardados siguen disponibles en la lista.</p>
+      <p>Revisa tu conexion a internet y volve a intentarlo. Los reportes guardados siguen disponibles en la lista.</p>
       <button type="button" class="btn btn-primary" id="btn-reload-map" style="margin-top:16px">Recargar</button>
     </div>`;
   document.getElementById('btn-reload-map')?.addEventListener('click', () => window.location.reload());
@@ -762,7 +762,7 @@ function render({ manageNotice = true } = {}) {
   } else if (!visible.length) {
     if (state.filters.mine && !activeReports().some(isMyReport)) {
       showMapNotice({
-        text: 'Todavía no creaste reportes.',
+        text: 'Todavia no creaste reportes.',
         primaryLabel: 'Crear reporte',
         onPrimary: () => {
           hideMapNotice();
@@ -772,7 +772,7 @@ function render({ manageNotice = true } = {}) {
       });
     } else {
       showMapNotice({
-        text: 'No hay reportes con estos filtros.',
+        text: 'No hay reportes con estas filtros.',
         primaryLabel: 'Ver todos',
         onPrimary: resetFilters,
         variant: 'info'
@@ -876,11 +876,11 @@ function hideMapNotice() {
   els.noticeCancel.onclick = null;
 }
 
-/* ---------- Marcar ubicación en el mapa ---------- */
+/* ---------- Marcar ubicacion en el mapa ---------- */
 
 function startPicking() {
   if (!mapController) {
-    setLocationFeedback('El mapa no está disponible. Podés usar tu ubicación actual.');
+    setLocationFeedback('El mapa no esta disponible. Podes usar tu ubicacion actual.');
     return;
   }
   if (!state.draft) state.draft = newReportDraft();
@@ -902,7 +902,7 @@ function setPickMode(active) {
 
   if (active) {
     showMapNotice({
-      text: 'Tocá el mapa en el lugar del problema. También podés usar el centro del mapa.',
+      text: 'Toca el mapa en el lugar del problema. Tambien podes usar el centro del mapa.',
       primaryLabel: 'Usar el centro',
       onPrimary: () => {
         const center = mapController?.getCenter();
@@ -934,20 +934,20 @@ function chooseLocation(latlng) {
   mapController?.setDraftLocation(state.draft.location);
   setPickMode(false);
   openReportSheet('input[name="report-category"]');
-  announce('Ubicaci?n marcada.');
+  announce('Ubicacion marcada.');
 }
 
-/* ---------- Ubicación del usuario ---------- */
+/* ---------- Ubicacion del usuario ---------- */
 
 function locateUser() {
   if (!mapController) {
-    showToast('El mapa no est? disponible en este momento.', 'error');
+    showToast('El mapa no esta disponible en este momento.', 'error');
     return;
   }
 
   // Cada toque pide una posici?n nueva al dispositivo: si el punto estaba
   // desubicado o era viejo, se corrige y el mapa vuelve a centrarse.
-  requestUserLocation({
+  requestaserLocation({
     button: els.locate,
     maximumAge: 0,
     onSuccess: (position) => {
@@ -958,7 +958,7 @@ function locateUser() {
         { immediate: true, recenter: true }
       );
       if (!state.locationWatchActive) startLocationWatch();
-      announce('Ubicaci?n actualizada y mapa centrado en tu posici?n.');
+      announce('Ubicacion actualizada y mapa centrado en tu posicion.');
     },
     onError: (message) => showToast(message, 'error')
   });
@@ -1011,7 +1011,7 @@ function updateLocationButton() {
   els.locate.setAttribute('aria-pressed', String(state.locationWatchActive));
   els.locate.setAttribute(
     'aria-label',
-    'Actualizar mi ubicaci?n y centrar el mapa'
+    'Actualizar mi ubicacion y centrar el mapa'
   );
   els.locate.title = 'Toc? para obtener tu posici?n actual y centrar el mapa.';
   els.locate.classList.toggle('is-live', state.locationWatchActive);
@@ -1045,7 +1045,7 @@ async function requestInitialLocation() {
         { immediate: true, recenter: true }
       );
       startLocationWatch();
-      announce('Mapa centrado en tu ubicaci?n.');
+      announce('Mapa centrado en tu ubicacion.');
     },
     (error) => {
       if (error?.code === error?.PERMISSION_DENIED) showLocationDeniedHint();
@@ -1059,11 +1059,11 @@ function showLocationDeniedHint() {
     if (localStorage.getItem(LOCATION_HINT_KEY) === '1') return;
     localStorage.setItem(LOCATION_HINT_KEY, '1');
   } catch {
-    // Si el almacenamiento no est? disponible, se muestra igual.
+    // Si el almacenamiento no esta disponible, se muestra igual.
   }
 
   showToast(
-    'Tu ubicaci?n est? bloqueada en el navegador. Habilitala en los permisos del sitio o marc? el lugar en el mapa.',
+    'Tu ubicacion esta bloqueada en el navegador. Habilitala en los permisos del sitio o marca el lugar en el mapa.',
     'info',
     8000
   );
@@ -1084,7 +1084,7 @@ function distanceMeters(a, b) {
 
 function validateReportDistance(latlng) {
   if (!state.lastUserPosition) {
-    return 'Activ? tu ubicaci?n para confirmar que est?s cerca del lugar. Si no pod?s, acerc? el mapa a donde est?s y volv? a intentarlo.';
+    return 'Activa tu ubicacion para confirmar que estas cerca del lugar. Si no podes, acerca el mapa a donde estas y volve a intentarlo.';
   }
   const here = { lat: state.lastUserPosition.latlng[0], lng: state.lastUserPosition.latlng[1] };
   const there = { lat: Number(latlng.lat), lng: Number(latlng.lng) };
@@ -1092,18 +1092,18 @@ function validateReportDistance(latlng) {
   if (distance > MAX_REPORT_DISTANCE_M) {
     const km = (distance / 1000).toFixed(1).replace('.', ',');
     const maxKm = (MAX_REPORT_DISTANCE_M / 1000).toFixed(1).replace('.', ',');
-    return `El punto elegido est? a ${km} km de tu ubicaci?n. Para evitar reportes falsos, solo pod?s reportar lugares cercanos (hasta ${maxKm} km).`;
+    return `El punto elegido esta a ${km} km de tu ubicacion. Para evitar reportes falsos, solo podes reportar lugares cercanos (hasta ${maxKm} km).`;
   }
   return '';
 }
 
-function requestUserLocation({ button, onSuccess, onError, maximumAge = 60000 }) {
+function requestaserLocation({ button, onSuccess, onError, maximumAge = 60000 }) {
   if (!navigator.geolocation) {
-    onError('Este navegador no permite obtener tu ubicación. Podés marcar el lugar en el mapa.');
+    onError('Este navegador no permite obtener tu ubicacion. Podes marcar el lugar en el mapa.');
     return;
   }
 
-  setButtonBusy(button, true, 'Buscando tu ubicación…', { spinner: true });
+  setButtonBusy(button, true, 'Buscando tu ubicacion…', { spinner: true });
   navigator.geolocation.getCurrentPosition(
     (position) => {
       setButtonBusy(button, false);
@@ -1119,12 +1119,12 @@ function requestUserLocation({ button, onSuccess, onError, maximumAge = 60000 })
 
 function geolocationMessage(error) {
   if (error?.code === 1) {
-    return 'No diste permiso para usar tu ubicación. Podés marcar el lugar en el mapa.';
+    return 'No diste permiso para usar tu ubicacion. Podes marcar el lugar en el mapa.';
   }
   if (error?.code === 3) {
-    return 'La ubicación tardó demasiado. Probá de nuevo o marcá el lugar en el mapa.';
+    return 'La ubicacion tardo demasiado. Proba de nuevo o marca el lugar en el mapa.';
   }
-  return 'No pudimos obtener tu ubicación. Probá de nuevo o marcá el lugar en el mapa.';
+  return 'No pudimos obtener tu ubicacion. Proba de nuevo o marca el lugar en el mapa.';
 }
 
 /* ---------- Bienvenida ---------- */
@@ -1161,7 +1161,7 @@ function setupOnboarding() {
         skipped: true,
         completedAt: new Date().toISOString()
       },
-      'Podés configurar tu perfil cuando quieras desde “Mi perfil”.'
+      'Podes configurar tu perfil cuando quieras desde “Mi perfil”.'
     );
   });
 
@@ -1179,7 +1179,7 @@ function completeOnboarding(profile, message) {
   hideOnboarding({ focus: true });
   render();
   requestInitialLocation();
-  announce('Mapa listo. Podés consultar los reportes y agregar uno nuevo.');
+  announce('Mapa listo. Podes consultar los reportes y agregar uno nuevo.');
 }
 
 function showOnboarding() {
@@ -1234,22 +1234,22 @@ function bindProfileForm() {
   if (locationToggle) {
     const updateLabel = () => {
       locationToggle.textContent = state.locationWatchActive
-        ? 'Pausar el seguimiento de ubicación'
-        : 'Activar el seguimiento de ubicación';
+        ? 'Pausar el seguimiento de ubicacion'
+        : 'Activar el seguimiento de ubicacion';
     };
     updateLabel();
     locationToggle.addEventListener('click', () => {
       if (state.locationWatchActive) {
         stopLocationWatch();
-        announce('Seguimiento de ubicación pausado.');
+        announce('Seguimiento de ubicacion pausado.');
       } else {
         startLocationWatch({ follow: true });
         if (!state.locationWatchActive) {
-          showToast('No pudimos activar el seguimiento. Revisá los permisos.', 'error');
+          showToast('No pudimos activar el seguimiento. Revisa los permisos.', 'error');
         }
         announce(
           state.locationWatchActive
-            ? 'Seguimiento de ubicación activado.'
+            ? 'Seguimiento de ubicacion activado.'
             : 'No pudimos activar el seguimiento.'
         );
       }
@@ -1529,7 +1529,7 @@ function bindLocationControls() {
   const pickMap = document.getElementById('btn-pick-map');
 
   useLocation?.addEventListener('click', () => {
-    requestUserLocation({
+    requestaserLocation({
       button: useLocation,
       onSuccess: (position) => {
         if (!state.draft || !sheet.isOpen) return;
@@ -1540,7 +1540,7 @@ function bindLocationControls() {
         mapController?.setDraftLocation(location);
         updateLocationBox();
         if (!state.locationWatchActive) startLocationWatch();
-        announce('Ubicaci?n marcada.');
+        announce('Ubicacion marcada.');
         requestAnimationFrame(() => {
           document.querySelector('input[name="report-category"]')?.focus();
         });
@@ -1643,7 +1643,7 @@ async function submitReport(event) {
   state.draft.comment = comment?.value.trim() || '';
 
   const missing = [];
-  if (!state.draft.location) missing.push('la ubicación');
+  if (!state.draft.location) missing.push('la ubicacion');
   if (!state.draft.categoryId) missing.push('el tipo de problema');
 
   if (missing.length) {
@@ -1697,7 +1697,7 @@ async function submitReport(event) {
       setButtonBusy(submitButton, false);
       setFormError(
         error?.message ||
-          'No pudimos publicar el reporte. Revisá tu conexión a internet y probá de nuevo.'
+          'No pudimos publicar el reporte. Revisa tu conexion a internet y probá de nuevo.'
       );
     }
     return;
@@ -1918,7 +1918,7 @@ async function submitComment(event, reportId) {
     } catch (error) {
       setButtonBusy(button, false);
       showCommentError(
-        error?.message || 'No pudimos publicar tu comentario. Revisá tu conexión a internet.'
+        error?.message || 'No pudimos publicar tu comentario. Revisa tu conexion a internet.'
       );
     }
     return;
@@ -1971,7 +1971,7 @@ function openCommentFlagPicker(button, reportId, commentId) {
       <label class="flag-option"><input type="radio" name="comment-flag-reason" value="falso"> Información falsa</label>
       <label class="flag-option"><input type="radio" name="comment-flag-reason" value="otro"> Otro motivo</label>
     </div>
-    <p class="hint">Si más de 3 personas lo avisan, el comentario se oculta.</p>
+    <p class="hint">Con mas de 3 avisos se oculto.</p>
     <p class="field-error" role="alert" hidden></p>
     <div class="form-actions">
       <button type="button" class="btn btn-secondary btn-sm" data-send-comment-flag>Enviar aviso</button>
@@ -1984,7 +1984,7 @@ function openCommentFlagPicker(button, reportId, commentId) {
     const reason = box.querySelector('input:checked')?.value;
     const error = box.querySelector('.field-error');
     if (!reason) {
-      if (error) { error.textContent = 'Elegí un motivo.'; error.hidden = false; }
+      if (error) { error.textContent = 'Elegi un motivo.'; error.hidden = false; }
       return;
     }
     submitCommentFlag(reportId, commentId, reason, box);
@@ -2010,9 +2010,9 @@ async function submitCommentFlag(reportId, commentId, reason, box) {
           ...state.comments,
           [reportId]: commentsFor(reportId).filter((comment) => comment.id !== commentId)
         };
-        showToast('Gracias. El comentario recibió más de 3 avisos y se ocultó.');
+        showToast('Gracias. El comentario recibio mas de 3 avisos y se oculto.');
       } else {
-        showToast('Gracias. Tu aviso quedó registrado.');
+        showToast('Gracias. Tu aviso quedo registrado.');
       }
       const report = state.reports.find((item) => item.id === reportId);
       if (report) refreshDetail(report);
@@ -2024,7 +2024,7 @@ async function submitCommentFlag(reportId, commentId, reason, box) {
     return;
   }
 
-  // Demo local: no hay otras personas para sumar avisos; se oculta para este usuario.
+  // Demo local: no hay otras personas para sumar avisos; se oculto para este usuario.
   const flags = { ...state.commentFlags, [commentId]: { reason, at: new Date().toISOString() } };
   state.commentFlags = flags;
   saveFlags('comment', flags);
@@ -2035,7 +2035,7 @@ async function submitCommentFlag(reportId, commentId, reason, box) {
   saveComments(state.comments);
   const report = state.reports.find((item) => item.id === reportId);
   if (report) refreshDetail(report);
-  showToast('Gracias. El comentario se ocultó en este dispositivo.');
+  showToast('Gracias. El comentario se oculto en este dispositivo.');
 }
 
 async function deleteOwnReport(reportId) {
@@ -2074,8 +2074,8 @@ async function deleteOwnReport(reportId) {
     if (error) {
       error.textContent =
         SHARED && String(err?.message || '').includes('configuraci?n')
-          ? 'No se pudo borrar. Revis? tu conexi?n e intent? de nuevo.'
-          : 'No se pudo borrar el reporte. Intent? de nuevo.';
+          ? 'No se pudo borrar. Revisa tu conexion e intenta de nuevo.'
+          : 'No se pudo borrar el reporte. Intenta de nuevo.';
       error.hidden = false;
       error.focus();
     }
@@ -2089,7 +2089,7 @@ async function submitReportFlag(reportId) {
   const reason = box?.querySelector('input[name="report-flag-reason"]:checked')?.value;
   const error = box?.querySelector('#report-flag-error');
   if (!reason) {
-    if (error) { error.textContent = 'Elegí un motivo.'; error.hidden = false; }
+    if (error) { error.textContent = 'Elegi un motivo.'; error.hidden = false; }
     return;
   }
   if (state.reportFlags[reportId]) {
@@ -2107,11 +2107,11 @@ async function submitReportFlag(reportId) {
         state.reports = state.reports.filter((item) => item.id !== reportId);
         render();
         sheet.close();
-        showToast('Gracias. El reporte recibió más de 3 avisos y se ocultó del mapa.');
-        announce('Reporte ocultado por avisos de la comunidad.');
+        showToast('Gracias. El reporte recibio mas de 3 avisos y se oculto del mapa.');
+        announce('Reporte ocultodo por avisos de la comunidad.');
         return;
       }
-      showToast('Gracias. Tu aviso quedó registrado.');
+      showToast('Gracias. Tu aviso quedo registrado.');
       const report = state.reports.find((item) => item.id === reportId);
       if (report) refreshDetail(report);
     } catch (err) {
@@ -2128,7 +2128,7 @@ async function submitReportFlag(reportId) {
   saveReports(state.reports);
   render();
   sheet.close();
-  showToast('Gracias. El reporte se ocultó en este dispositivo.');
+  showToast('Gracias. El reporte se oculto en este dispositivo.');
 }
 
 function handleVote(reportId, type) {
@@ -2166,14 +2166,14 @@ function handleVote(reportId, type) {
       updated.status = 'confirmado';
       message = 'Gracias. El reporte ahora figura como confirmado por la comunidad.';
     } else {
-      message = 'Gracias. Tu confirmación quedó registrada.';
+      message = 'Gracias. Tu confirmación quedo registrada.';
     }
   } else if (type === 'solucionado') {
     updated.status = 'solucionado';
     message = 'Marcamos el reporte como solucionado.';
   } else if (type === 'actualizado') {
     updated.status = 'actualizado';
-    message = 'Gracias. Marcamos la información como actualizada.';
+    message = 'Gracias. Marcamos la informacion como actualizada.';
   } else {
     return;
   }
@@ -2226,7 +2226,7 @@ async function sendSharedVote(reportId, type, previousReport) {
   } catch (error) {
     setButtonBusy(button, false);
     showToast(
-      error?.message || 'No pudimos enviar tu respuesta. Revisá tu conexión a internet.',
+      error?.message || 'No pudimos enviar tu respuesta. Revisa tu conexion a internet.',
       'error'
     );
   }
@@ -2237,10 +2237,10 @@ function sharedVoteMessage(saved, previousReport, type) {
     if (saved.status === 'confirmado' && previousReport.status !== 'confirmado') {
       return 'Gracias. El reporte ahora figura como confirmado por la comunidad.';
     }
-    return 'Gracias. Tu confirmación quedó registrada.';
+    return 'Gracias. Tu confirmación quedo registrada.';
   }
   if (type === 'solucionado') return 'Marcamos el reporte como solucionado.';
-  return 'Gracias. Marcamos la información como actualizada.';
+  return 'Gracias. Marcamos la informacion como actualizada.';
 }
 
 init();
